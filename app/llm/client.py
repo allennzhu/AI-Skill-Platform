@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Protocol
+from typing import Any, Protocol
 import logging
 import time
 
@@ -15,7 +15,7 @@ _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504, 520, 522, 524}
 
 
 class LLMClient(Protocol):
-    def complete(self, system: str, user: str) -> str: ...
+    def complete(self, system: str, user: str | list[dict[str, Any]]) -> str: ...
 
 
 class _ProviderResponseError(Exception):
@@ -31,6 +31,34 @@ def _as_int_code(value: object) -> int | None:
         return int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
+
+
+def _stringify_chat_content(content: object) -> str:
+    """兼容 OpenAI 字符串，以及 OpenRouter/Claude 的 content 数组。"""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        raise TypeError("LLM content must be a string")
+    texts: list[str] = []
+    fallback: list[str] = []
+    for item in content:
+        if isinstance(item, str):
+            fallback.append(item)
+            continue
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or text == "":
+            continue
+        kind = str(item.get("type") or "text").lower()
+        if kind in {"text", "output_text"}:
+            texts.append(text)
+        else:
+            fallback.append(text)
+    joined = "".join(texts) if texts else "".join(fallback)
+    if not joined:
+        raise TypeError("LLM content must be a string")
+    return joined
 
 
 def _extract_chat_content(payload: object) -> str:
@@ -51,10 +79,7 @@ def _extract_chat_content(payload: object) -> str:
     message = choices[0].get("message") if isinstance(choices[0], dict) else None
     if not isinstance(message, dict):
         raise ValueError("模型返回缺少 message")
-    content = message.get("content")
-    if not isinstance(content, str):
-        raise TypeError("LLM content must be a string")
-    return content
+    return _stringify_chat_content(message.get("content"))
 
 
 def _is_retryable(exc: BaseException) -> bool:
@@ -82,7 +107,7 @@ def _friendly_llm_message(exc: BaseException) -> str:
     if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
         code = exc.response.status_code
         if code == 401:
-            return "模型服务拒绝访问（401），请检查 API Key 是否有效、是否有该模型权限"
+            return "模型没通过验证（401）。请到 51PM「我的工作台」→「51PM Agent配置」检查 API Key 和默认模型；还没添加就点「+ 新增 API Key」。"
         if code == 403:
             return "模型服务禁止访问（403），请检查 Key 权限或余额"
         if code == 404:
@@ -95,6 +120,14 @@ def _friendly_llm_message(exc: BaseException) -> str:
     if isinstance(exc, (KeyError, IndexError, ValueError, TypeError)):
         return "模型返回格式异常（免费模型常无可用渠道），请更换模型后重试"
     return "模型调用失败，请稍后重试"
+
+
+def _build_user_content(user: str | list[dict[str, Any]]) -> str | list[dict[str, Any]]:
+    if isinstance(user, str):
+        return user
+    if not isinstance(user, list) or not user:
+        raise TypeError("LLM user content must be a string or a non-empty content array")
+    return user
 
 
 class HttpLLMClient:
@@ -114,11 +147,12 @@ class HttpLLMClient:
         self.retry_times = max(0, int(settings.llm_retry_times))
         self.retry_backoff_seconds = float(settings.llm_retry_backoff_seconds)
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str | list[dict[str, Any]]) -> str:
         attempts = self.retry_times + 1
         last_exc: BaseException | None = None
         for attempt in range(1, attempts + 1):
             try:
+                user_content = _build_user_content(user)
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.api_key}"},
@@ -126,7 +160,7 @@ class HttpLLMClient:
                         "model": self.model,
                         "messages": [
                             {"role": "system", "content": system},
-                            {"role": "user", "content": user},
+                            {"role": "user", "content": user_content},
                         ],
                         "temperature": 0,
                     },
@@ -168,10 +202,10 @@ class HttpLLMClient:
 
 
 class FakeLLMClient:
-    def __init__(self, scripted: str | Callable[[str, str], str]):
+    def __init__(self, scripted: str | Callable[[str, str | list[dict[str, Any]]], str]):
         self.scripted = scripted
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str | list[dict[str, Any]]) -> str:
         if callable(self.scripted):
             return self.scripted(system, user)
         return self.scripted
