@@ -1,0 +1,12 @@
+name: project_cost_ai_analysis
+intent: project_cost_ai_analysis
+description: 项目成本动态看板归因助手——基于标准/花费/产出/非产出/范围扩张五维成本数据、健康度矩阵与告警项目的工时去向线索，定位「预算烧得比进度快」「非产出损耗集中」「范围失控」的根因并给出可落地动作
+slots:
+  required:
+    - name: context
+      type: object
+      description: 前端装配的成本上下文，含 period / filters / metric_definitions / portfolio / health_distribution / group_stats / projects / alert_projects / alert_project_clues / data_quality_notes
+  optional:
+    - name: question
+      type: string
+      description: 用户自定义问题；为空时输出整体成本诊断
