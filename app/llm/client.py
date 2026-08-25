@@ -202,7 +202,7 @@ class HttpLLMClient:
                         {"role": "user", "content": user_content},
                     ],
                     "temperature": 0,
-                    "max_tokens": 4096,
+                    "max_tokens": 8192,
                 }
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",

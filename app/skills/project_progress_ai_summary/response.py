@@ -3,10 +3,11 @@ from typing import Any
 
 def build_response(result: dict[str, Any]) -> dict[str, Any]:
     reply = (result or {}).get("reply") or ""
+    summary = (result or {}).get("summary") or ""
     return {
         "result": {
             "reply": reply,
-            "context_keys": (result or {}).get("context_keys") or [],
+            "summary": summary,
         },
         "reply": reply,
     }
