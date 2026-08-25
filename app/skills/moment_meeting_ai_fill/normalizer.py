@@ -20,6 +20,8 @@ def normalize(slots: dict[str, Any]) -> dict[str, Any]:
         raw_text = raw_text[:_MAX_RAW_CHARS]
 
     out: dict[str, Any] = {"raw_text": raw_text}
+    module = str(slots.get("module") or "meet").strip() or "meet"
+    out["module"] = module
 
     meet_types = slots.get("meet_types")
     if isinstance(meet_types, dict) and meet_types:
@@ -44,5 +46,16 @@ def normalize(slots: dict[str, Any]) -> dict[str, Any]:
                 break
         if names:
             out["known_users"] = names
+
+    for key in ("type_options", "level_options", "status_options"):
+        opts = slots.get(key)
+        if isinstance(opts, dict) and opts:
+            trimmed: dict[str, str] = {}
+            for k, label in list(opts.items())[:_MAX_MEET_TYPES]:
+                name = str(k).strip()
+                if name:
+                    trimmed[name] = str(label).strip()[:_MAX_NAME_LEN]
+            if trimmed:
+                out[key] = trimmed
 
     return out

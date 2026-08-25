@@ -15,3 +15,6 @@ def validate(slots: dict[str, Any]) -> None:
     known_users = slots.get("known_users")
     if known_users is not None and not isinstance(known_users, list):
         raise ValueError("known_users must be an array of nick_name strings")
+    module = slots.get("module")
+    if module is not None and str(module).strip() not in ("", "meet", "risk", "problem"):
+        raise ValueError("module must be meet, risk or problem")

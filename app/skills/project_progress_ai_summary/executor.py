@@ -10,17 +10,21 @@ from app.llm.credentials import get_request_llm_client
 _THINK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
 _THINK_UNCLOSED_RE = re.compile(r"<think>[\s\S]*$", re.IGNORECASE)
 
-SYSTEM_PROMPT = """你是 51PM 项目进展分析助手。
-你会收到一段 JSON，包含某项目在给定时间段内的：制作需求申请与拆解、客户反馈、递交排期执行、成员日报花费等汇总数据。
-请基于这些数据写一段完整的中文分析总结，帮助 PM/TB/管理层快速把握项目状态。
+SYSTEM_PROMPT = """你是 51PM 工时精炼助手。根据每人当天的完整花费备注，自己总结他做了什么。
 
-硬性要求：
-1. 只输出完整的一段话（可包含 4～10 句，必须连贯成段）。
-2. 不要使用项目符号、编号列表、小标题或 Markdown。
-3. 不要输出 JSON 或代码块。
-4. 只能使用给定数据中的信息与合理归纳，禁止编造未出现的数字、人名或事实。
-5. 重点覆盖：整体推进态势、制作需求与反馈风险、递交是否按时、日报反映的主要工作与阻塞、需要优先跟进的事项。
-6. 若某块数据为空或 total 为 0，可简要说明「该维度暂无记录」，不要展开臆测。
+备注是自由文本：可能是模板、流水账、会议记录，也可能完全没有「事项」二字。不要等特定字段，要自己读懂并提炼。
+
+只输出 JSON 数组，不要 Markdown、不要代码块、不要解释。格式：
+[{"date":"2026-08-21","name":"李赵波","work":"项目底板调整推进、底板效果内审会议"}]
+
+规则：
+1. 每人每天一条。name、date 必须与输入一致。
+2. work 用自己的话概括当天关键工作，多项用顿号「、」连接，像短标题，不要整段复述。
+3. 正确风格：项目底板调整推进、底板效果内审会议
+4. 禁止照抄模板套话（当日完成工作、进展、结果、过程验收人、明日工作计划）。
+5. 禁止写花费时长、小时数、省略号（… 或 ...）。
+6. 禁止编造备注里没有依据的工作。work 尽量不超过 40 字。
+7. 若 daily.empty 为 true：输出 []。
 """
 
 
@@ -38,7 +42,8 @@ def execute(slots: dict[str, Any]) -> dict[str, Any]:
     context = slots.get("context") or {}
     payload = json.dumps(context, ensure_ascii=False, default=str)
     user_prompt = (
-        "请根据以下项目进展统计 JSON，写一段完整的中文分析总结：\n\n"
+        "请阅读每人 remarks 全文，自行总结当天做了什么。"
+        "不要依赖「事项」二字是否出现。只输出 JSON 数组。\n\n"
         f"{payload}"
     )
     client = get_request_llm_client()
@@ -48,5 +53,5 @@ def execute(slots: dict[str, Any]) -> dict[str, Any]:
         raise
     reply = _clean_reply(raw)
     if not reply:
-        raise AppError(code="llm_error", message="LLM 未返回项目进展分析", status_code=502)
+        raise AppError(code="llm_error", message="LLM 未返回工时事项总结", status_code=502)
     return {"reply": reply, "context_keys": sorted(context.keys())}

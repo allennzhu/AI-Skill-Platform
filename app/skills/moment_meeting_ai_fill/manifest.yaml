@@ -10,6 +10,15 @@ slots:
     - name: meet_types
       type: object
       description: Allowed meeting type options as {key label}; the model must pick exactly one key or return empty string when none clearly fits
-    - name: known_users
-      type: array
-      description: Candidate user nick_names in the project, used only to normalize a mentioned person to an exact existing nick_name; never invent people not present in raw_text
+    - name: module
+      type: string
+      description: meet / risk / problem. Default meet
+    - name: type_options
+      type: object
+      description: Allowed type keys for the selected module
+    - name: level_options
+      type: object
+      description: Risk level or problem impact options
+    - name: status_options
+      type: object
+      description: Resolve status options

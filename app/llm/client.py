@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from typing import Any, Protocol
+import json
 import logging
 import time
 
@@ -33,32 +34,54 @@ def _as_int_code(value: object) -> int | None:
         return None
 
 
+def _walk_text(obj: object, acc: list[str], depth: int = 0) -> None:
+    if depth > 8 or obj is None:
+        return
+    if isinstance(obj, str):
+        if obj.strip():
+            acc.append(obj)
+        return
+    if isinstance(obj, (int, float, bool)):
+        return
+    if isinstance(obj, dict):
+        # 网关有时直接把 JSON 对象放进 content，而不是字符串
+        keys = set(obj.keys())
+        if keys & {"todos", "attendees", "risk_level", "people", "remark"} or (
+            "type" in obj and "content" in obj and "text" not in obj
+        ):
+            acc.append(json.dumps(obj, ensure_ascii=False))
+            return
+        for key in (
+            "text",
+            "content",
+            "output_text",
+            "reasoning",
+            "reasoning_content",
+            "reasoning_details",
+            "arguments",
+            "thought",
+        ):
+            if key in obj:
+                _walk_text(obj[key], acc, depth + 1)
+        if "tool_calls" in obj:
+            _walk_text(obj["tool_calls"], acc, depth + 1)
+        if "function" in obj:
+            _walk_text(obj["function"], acc, depth + 1)
+        return
+    if isinstance(obj, list):
+        for item in obj:
+            _walk_text(item, acc, depth + 1)
+
+
 def _stringify_chat_content(content: object) -> str:
-    """兼容 OpenAI 字符串，以及 OpenRouter/Claude 的 content 数组。"""
+    """兼容 OpenAI 字符串，以及 OpenRouter/Claude 的 content 数组/对象。"""
+    if content is None:
+        return ""
     if isinstance(content, str):
         return content
-    if not isinstance(content, list):
-        raise TypeError("LLM content must be a string")
-    texts: list[str] = []
-    fallback: list[str] = []
-    for item in content:
-        if isinstance(item, str):
-            fallback.append(item)
-            continue
-        if not isinstance(item, dict):
-            continue
-        text = item.get("text")
-        if not isinstance(text, str) or text == "":
-            continue
-        kind = str(item.get("type") or "text").lower()
-        if kind in {"text", "output_text"}:
-            texts.append(text)
-        else:
-            fallback.append(text)
-    joined = "".join(texts) if texts else "".join(fallback)
-    if not joined:
-        raise TypeError("LLM content must be a string")
-    return joined
+    acc: list[str] = []
+    _walk_text(content, acc)
+    return "\n".join(acc)
 
 
 def _extract_chat_content(payload: object) -> str:
@@ -76,10 +99,29 @@ def _extract_chat_content(payload: object) -> str:
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
         raise ValueError("模型返回缺少 choices（免费模型常无可用渠道，请换模型后重试）")
-    message = choices[0].get("message") if isinstance(choices[0], dict) else None
-    if not isinstance(message, dict):
+    first = choices[0] if isinstance(choices[0], dict) else None
+    if not isinstance(first, dict):
         raise ValueError("模型返回缺少 message")
-    return _stringify_chat_content(message.get("content"))
+    message = first.get("message") if isinstance(first.get("message"), dict) else {}
+    if not isinstance(message, dict):
+        message = {}
+    acc: list[str] = []
+    _walk_text(message.get("content"), acc)
+    _walk_text(message.get("reasoning"), acc)
+    _walk_text(message.get("reasoning_content"), acc)
+    _walk_text(message.get("reasoning_details"), acc)
+    _walk_text(message.get("tool_calls"), acc)
+    _walk_text(first.get("text"), acc)
+    joined = "\n".join(part for part in acc if part).strip()
+    if not joined:
+        logger.error(
+            "LLM empty content: model_payload_keys=%s message_keys=%s content_type=%s",
+            list(payload.keys()),
+            list(message.keys()),
+            type(message.get("content")).__name__,
+        )
+        raise ValueError("模型没有返回可解析正文（常见于推理模型把 token 用尽）")
+    return joined
 
 
 def _is_retryable(exc: BaseException) -> bool:
@@ -153,17 +195,19 @@ class HttpLLMClient:
         for attempt in range(1, attempts + 1):
             try:
                 user_content = _build_user_content(user)
+                body: dict[str, Any] = {
+                    "model": self.model,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user_content},
+                    ],
+                    "temperature": 0,
+                    "max_tokens": 4096,
+                }
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={
-                        "model": self.model,
-                        "messages": [
-                            {"role": "system", "content": system},
-                            {"role": "user", "content": user_content},
-                        ],
-                        "temperature": 0,
-                    },
+                    json=body,
                     timeout=self.timeout,
                 )
                 response.raise_for_status()
