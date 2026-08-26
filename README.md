@@ -63,3 +63,14 @@ curl -s -X POST http://127.0.0.1:8000/v1/execute \
   -H "Authorization: Bearer <oauthToken>" \
   -d "{\"intent\":\"health\",\"slots\":{}}"
 ```
+
+## 物理 AI 资讯定时推送
+
+工作日按配置时段采集中文物理 AI 资讯，生成「今日看点」蓝头飞书卡片，推送到指定群。与 skill / 用户 OAuth LLM 无关。
+
+1. 复制配置：`copy config\news_digest.example.yaml config\news_digest.yaml`（Linux/macOS 用 `cp`）
+2. 在 `.env` 填写：`FEISHU_APP_ID`、`FEISHU_APP_SECRET`、`FEISHU_CHAT_OUTSOURCE`，以及 `NEWS_DIGEST_LLM_*`
+3. 预览（不发群）：`python -m app.news_digest --dry-run`
+4. 试推：去掉 `--dry-run`；定时推送将 `NEWS_DIGEST_ENABLED=true`（或 YAML `enabled: true`）后启动 uvicorn
+
+规格与计划见 `docs/superpowers/specs/2026-08-26-physical-ai-news-digest-design.md`。

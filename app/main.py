@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -15,10 +16,32 @@ from app.runtime.service import RuntimeService
 from app.runtime.session import SessionStore
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    sched = None
+    try:
+        from app.news_digest.config import load_settings
+        from app.news_digest.scheduler import start_scheduler, stop_scheduler
+
+        try:
+            settings = load_settings()
+        except Exception:
+            settings = None
+        if settings is not None and settings.enabled:
+            sched = start_scheduler(settings)
+            app.state.news_digest_scheduler = sched
+        yield
+    finally:
+        if sched is not None:
+            from app.news_digest.scheduler import stop_scheduler
+
+            stop_scheduler(sched)
+
+
 def create_app(llm_client: LLMClient | None = None) -> FastAPI:
     settings = get_settings()
     skills_root = Path(__file__).resolve().parent / "skills"
-    app = FastAPI(title="AI Skill Platform")
+    app = FastAPI(title="AI Skill Platform", lifespan=lifespan)
     app.state.settings = settings
     app.state.runtime = RuntimeService(
         registry=SkillRegistry.load_dir(skills_root),

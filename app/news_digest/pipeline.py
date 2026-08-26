@@ -3,7 +3,16 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse, urlunparse
 
+from app.news_digest.llm import build_insight
 from app.news_digest.models import Article
+
+__all__ = [
+    "normalize_url",
+    "filter_by_lookback",
+    "dedupe_articles",
+    "select_articles",
+    "build_insight",
+]
 
 
 def normalize_url(url: str) -> str:
