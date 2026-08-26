@@ -1,6 +1,6 @@
 name: project_progress_ai_summary
 intent: project_progress_ai_summary
-description: 根据一段时间内的花费备注原文，生成整体工作总结
+description: 根据一段时间内的花费备注原文，生成简体中文整体工作总结（不做英文评分分析）
 slots:
   required:
     - name: context

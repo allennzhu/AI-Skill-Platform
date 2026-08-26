@@ -33,6 +33,12 @@ def load_settings(
     if not path.is_file():
         raise FileNotFoundError(f"news digest config not found: {path}")
 
+    # CLI / scheduler 不经过 pydantic Settings，需主动加载仓库根目录 .env
+    if env is None:
+        from dotenv import load_dotenv
+
+        load_dotenv(_REPO_ROOT / ".env")
+
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     environ = env if env is not None else os.environ
 

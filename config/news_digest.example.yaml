@@ -28,6 +28,6 @@ sources:
 
 digest:
   max_items: 8
-  lookback_hours: 36
+  lookback_hours: 168
   skip_if_empty: true
   card_style: blue_header

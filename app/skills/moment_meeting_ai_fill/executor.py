@@ -41,9 +41,12 @@ SYSTEM_PROMPT = """你是「项目动态-会议动态」的信息抽取助手。
 
 硬性规则（违反任一条即为不合格）：
 1. 只输出上述 JSON 对象本身，禁止 Markdown、代码块围栏、解释文字或 <think> 内容。
-2. type：仅当某个 meet_types 的 key 语义明显匹配会议主题时才返回该 key；模棱两可或没有合适项
-   时返回空串 ""。禁止返回不在 meet_types 里的值，禁止返回名称（label），只能返回 key。
-   未提供 meet_types 时一律返回 ""。
+2. type（会议类型，如「二开启动会」「项目融通会」；不是风险/问题类型）：
+   - 【优先】若原文明确写出某个 meet_types 的名称或 key（例如标题/正文出现「二开启动会」
+     「会议类型：项目融通会」「本次为项目内审会」等），必须返回该 key，以文档原文为准；
+   - 原文未写明时，再按会议主题语义从 meet_types 里选最贴切的一个；
+   - 仍无把握则返回空串 ""。禁止返回不在 meet_types 里的值，禁止返回名称（label），只能返回 key。
+   - 未提供 meet_types 时一律返回 ""。
 3. content：【原文逐字搬运，严禁篡改】——content 必须是「把原文中与会议完全无关的噪声删掉后剩下的部分」，其余一字不改：
    - 【绝对禁止】改写、润色、概括、归纳、拆分合并句子、调整语序、替换措辞、同义改写、增删标点——
      保留原文的每一句话、每一个用词、标点与分段，一字不改（哪怕你觉得有错别字/不通顺也不准改）；
@@ -231,12 +234,53 @@ def _fallback_meeting(raw_text: str, meet_types: dict[str, Any], parsed: dict[st
         moment["attendees"] = _extract_attendees_from_text(raw_text)
     if not moment.get("todos"):
         moment["todos"] = _extract_todos_from_text(raw_text)
+    explicit = _explicit_meet_type(raw_text, meet_types)
+    if explicit:
+        moment["type"] = explicit
+    elif not moment.get("type"):
+        moment["type"] = _infer_meet_type(raw_text, meet_types)
     if not moment.get("remark") and moment.get("todos"):
         moment["remark"] = "\n".join(
             (("、".join(t["assignees"]) + "：" if t.get("assignees") else "") + t["text"])
             for t in moment["todos"]
         )[:_MAX_REMARK]
     return moment
+
+
+def _explicit_meet_type(raw_text: str, meet_types: dict[str, Any]) -> str:
+    text = raw_text or ""
+    head = text[:800] if len(text) > 800 else text
+    names: list[str] = []
+    for key, label in (meet_types or {}).items():
+        key_s = str(key).strip()
+        label_s = str(label).strip()
+        if key_s:
+            names.append(key_s)
+        if label_s and label_s != key_s:
+            names.append(label_s)
+    for name in sorted(set(names), key=len, reverse=True):
+        if name and name in head:
+            return _pick_option(name, meet_types) or name
+    return ""
+
+
+def _infer_meet_type(raw_text: str, meet_types: dict[str, Any]) -> str:
+    """优先按文档原文命中会议类型名称，再关键词猜测，最后默认项目融通会。"""
+    if explicit := _explicit_meet_type(raw_text, meet_types):
+        return explicit
+    text = raw_text or ""
+    head = text[:800] if len(text) > 800 else text
+    if "二开" in head:
+        return _pick_option("二开启动会", meet_types) or "二开启动会"
+    if "客户" in head and ("融通" in head or "沟通" in head):
+        return _pick_option("客户融通会", meet_types) or "客户融通会"
+    if "内审" in head:
+        return _pick_option("项目内审会", meet_types) or "项目内审会"
+    if "开工" in head:
+        return _pick_option("项目开工会", meet_types) or "项目开工会"
+    if "启动" in head:
+        return _pick_option("项目启动会", meet_types) or "项目启动会"
+    return _pick_option("项目融通会", meet_types) or (next(iter(meet_types), "") if meet_types else "")
 
 
 def _clean_name(value: Any) -> str:
@@ -288,7 +332,7 @@ def _sanitize(data: dict[str, Any], meet_types: dict[str, Any]) -> dict[str, Any
             for t in todos
         )[:_MAX_REMARK]
     return {
-        "type": _pick_option(data.get("type"), meet_types) or (next(iter(meet_types), "") if meet_types else ""),
+        "type": _pick_option(data.get("type"), meet_types),
         "content": content,
         "attendees": attendees,
         "todos": todos,

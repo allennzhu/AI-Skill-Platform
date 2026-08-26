@@ -12,6 +12,7 @@ class Article(BaseModel):
     source_name: str
     published_at: datetime | None = None
     snippet: str | None = None
+    source_home_url: str | None = None
 
 
 class DigestPayload(BaseModel):
@@ -34,7 +35,7 @@ class SourceConfig(BaseModel):
 
 class DigestConfig(BaseModel):
     max_items: int = 8
-    lookback_hours: int = 36
+    lookback_hours: int = 168
     skip_if_empty: bool = True
     card_style: str = "blue_header"
 

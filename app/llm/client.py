@@ -105,14 +105,19 @@ def _extract_chat_content(payload: object) -> str:
     message = first.get("message") if isinstance(first.get("message"), dict) else {}
     if not isinstance(message, dict):
         message = {}
-    acc: list[str] = []
-    _walk_text(message.get("content"), acc)
-    _walk_text(message.get("reasoning"), acc)
-    _walk_text(message.get("reasoning_content"), acc)
-    _walk_text(message.get("reasoning_details"), acc)
-    _walk_text(message.get("tool_calls"), acc)
-    _walk_text(first.get("text"), acc)
-    joined = "\n".join(part for part in acc if part).strip()
+    # 优先取正式 content；只有 content 为空时才回退到 reasoning，
+    # 避免推理模型的英文思考过程污染最终正文。
+    content_acc: list[str] = []
+    _walk_text(message.get("content"), content_acc)
+    _walk_text(first.get("text"), content_acc)
+    joined = "\n".join(part for part in content_acc if part).strip()
+    if not joined:
+        reason_acc: list[str] = []
+        _walk_text(message.get("reasoning"), reason_acc)
+        _walk_text(message.get("reasoning_content"), reason_acc)
+        _walk_text(message.get("reasoning_details"), reason_acc)
+        _walk_text(message.get("tool_calls"), reason_acc)
+        joined = "\n".join(part for part in reason_acc if part).strip()
     if not joined:
         logger.error(
             "LLM empty content: model_payload_keys=%s message_keys=%s content_type=%s",

@@ -15,11 +15,14 @@ class GgRobotCollector:
 
     def fetch(self, *, http: httpx.Client, lookback_hours: int) -> list[Article]:
         del lookback_hours
-        resp = http.get(
-            LIST_URL,
-            headers={"User-Agent": "Mozilla/5.0"},
+        # 站点证书偶发过期：使用独立 Client 放宽校验
+        with httpx.Client(
+            timeout=http.timeout,
             follow_redirects=True,
-        )
+            verify=False,
+            headers={"User-Agent": "Mozilla/5.0"},
+        ) as insecure:
+            resp = insecure.get(LIST_URL)
         resp.raise_for_status()
         return self.parse_html(decode_response_text(resp), base_url=str(resp.url))
 
@@ -34,7 +37,6 @@ class GgRobotCollector:
                 continue
             if "asdisp" not in href and "/news" not in href and "gg-robot.com" not in href:
                 continue
-            # skip nav-only short paths
             if href in {"/", "#", LIST_URL}:
                 continue
             url = absolutize(base_url, href)
