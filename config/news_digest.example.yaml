@@ -1,0 +1,33 @@
+enabled: true
+timezone: Asia/Shanghai
+
+schedule:
+  weekdays: [1, 2, 3, 4, 5]   # Monday=1 … Sunday=7
+  times: ["09:00", "18:00"]
+
+targets:
+  - outsource
+  # - physical-ai-team
+
+sources:
+  - id: zhiding_physical_ai
+    name: 至顶网·物理AI
+    enabled: true
+  - id: zaker_physical_ai
+    name: ZAKER·物理AI
+    enabled: true
+  - id: jiqizhixin_embodied
+    name: 机器之心·具身/机器人
+    enabled: true
+  - id: qbitai_robotics
+    name: 量子位·机器人/具身
+    enabled: true
+  - id: gg_robot
+    name: 高工机器人
+    enabled: true
+
+digest:
+  max_items: 8
+  lookback_hours: 36
+  skip_if_empty: true
+  card_style: blue_header
