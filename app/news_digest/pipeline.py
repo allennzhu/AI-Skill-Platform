@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
 from urllib.parse import urlparse, urlunparse
 
 from app.news_digest.llm import build_insight
@@ -27,6 +28,16 @@ def normalize_url(url: str) -> str:
 
 def _normalize_title(title: str) -> str:
     return " ".join(title.lower().split())
+
+
+def _titles_similar(a: str, b: str, *, threshold: float = 0.9) -> bool:
+    """文档建议：标题相似度 > 0.9 判重（轻量版，无 Embedding）。"""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    ratio = SequenceMatcher(None, a, b).ratio()
+    return ratio >= threshold
 
 
 def filter_by_lookback(
@@ -64,43 +75,70 @@ def filter_by_lookback(
 
 def dedupe_articles(items: list[Article]) -> list[Article]:
     seen_urls: set[str] = set()
-    seen_titles: set[str] = set()
+    kept_titles: list[str] = []
     out: list[Article] = []
     for item in items:
         url_key = normalize_url(item.url)
         title_key = _normalize_title(item.title)
-        if url_key in seen_urls or title_key in seen_titles:
+        if url_key in seen_urls:
+            continue
+        if any(_titles_similar(title_key, t) for t in kept_titles):
             continue
         seen_urls.add(url_key)
-        seen_titles.add(title_key)
+        kept_titles.append(title_key)
         out.append(item)
     return out
 
 
-def select_articles(items: list[Article], *, max_items: int) -> list[Article]:
-    """按来源轮询混排，避免单一网站占满名额。"""
+def select_articles(
+    items: list[Article],
+    *,
+    max_items: int,
+    min_score: float = 0.0,
+) -> list[Article]:
+    """重要性过滤后，按来源轮询混排（来源内按分数/时效排序）。"""
     if max_items <= 0 or not items:
         return []
 
-    def sort_key(article: Article) -> tuple[int, float]:
+    from app.news_digest.keywords import matched_topics, score_article
+
+    scored: list[Article] = []
+    for article in items:
+        score = article.importance_score
+        if score is None:
+            score = score_article(article.title, article.source_id)
+        if score < min_score:
+            continue
+        topics = article.topics or matched_topics(article.title)
+        scored.append(
+            article.model_copy(update={"importance_score": score, "topics": topics})
+        )
+
+    if not scored:
+        return []
+
+    def sort_key(article: Article) -> tuple[float, int, float]:
+        score = float(article.importance_score or 0.0)
         if article.published_at is None:
-            return (1, 0.0)
+            return (-score, 1, 0.0)
         ts = article.published_at
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
-        return (0, -ts.timestamp())
+        return (-score, 0, -ts.timestamp())
 
     by_source: dict[str, list[Article]] = {}
-    for article in sorted(items, key=sort_key):
+    for article in sorted(scored, key=sort_key):
         by_source.setdefault(article.source_id, []).append(article)
 
-    # 来源顺序：按各自首条出现顺序（即原始采集顺序）稳定排列
     source_order: list[str] = []
     seen_sources: set[str] = set()
-    for article in items:
+    for article in scored:
         if article.source_id not in seen_sources:
             seen_sources.add(article.source_id)
             source_order.append(article.source_id)
+    source_order.sort(
+        key=lambda sid: -(by_source[sid][0].importance_score or 0.0) if by_source.get(sid) else 0.0
+    )
 
     queues = {sid: list(arts) for sid, arts in by_source.items()}
     out: list[Article] = []

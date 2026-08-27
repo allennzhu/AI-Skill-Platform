@@ -1,0 +1,95 @@
+# Physical AI 关键词权重（可改，无需改代码）
+# weight 越高，标题命中后重要性分越高
+
+p0:
+  - { keyword: "Physical AI", weight: 20 }
+  - { keyword: "Physical Artificial Intelligence", weight: 20 }
+  - { keyword: "物理AI", weight: 20 }
+  - { keyword: "物理 AI", weight: 20 }
+  - { keyword: "Embodied AI", weight: 18 }
+  - { keyword: "Embodied Intelligence", weight: 18 }
+  - { keyword: "具身智能", weight: 18 }
+  - { keyword: "具身", weight: 12 }
+  - { keyword: "World Model", weight: 18 }
+  - { keyword: "World Models", weight: 18 }
+  - { keyword: "世界模型", weight: 18 }
+  - { keyword: "VLA", weight: 16 }
+  - { keyword: "Vision-Language-Action", weight: 16 }
+  - { keyword: "Vision Language Action", weight: 16 }
+  - { keyword: "Robot Foundation Model", weight: 15 }
+  - { keyword: "人形机器人", weight: 15 }
+  - { keyword: "Humanoid", weight: 14 }
+  - { keyword: "Spatial Intelligence", weight: 14 }
+  - { keyword: "空间智能", weight: 14 }
+
+digital_twin:
+  - { keyword: "Digital Twin", weight: 14 }
+  - { keyword: "数字孪生", weight: 14 }
+  - { keyword: "Virtual Factory", weight: 12 }
+  - { keyword: "OpenUSD", weight: 12 }
+  - { keyword: "SimReady", weight: 12 }
+  - { keyword: "Omniverse", weight: 14 }
+
+simulation:
+  - { keyword: "Isaac Sim", weight: 16 }
+  - { keyword: "Isaac Lab", weight: 16 }
+  - { keyword: "Physics Simulation", weight: 12 }
+  - { keyword: "Simulation", weight: 10 }
+  - { keyword: "仿真", weight: 12 }
+  - { keyword: "Sim2Real", weight: 14 }
+  - { keyword: "Real2Sim", weight: 12 }
+  - { keyword: "MuJoCo", weight: 12 }
+  - { keyword: "Synthetic Data", weight: 12 }
+  - { keyword: "合成数据", weight: 12 }
+  - { keyword: "PhysX", weight: 10 }
+  - { keyword: "Newton", weight: 10 }
+
+robotics:
+  - { keyword: "Robot Learning", weight: 12 }
+  - { keyword: "Robot Manipulation", weight: 11 }
+  - { keyword: "机器人", weight: 8 }
+  - { keyword: "Robotics", weight: 8 }
+  - { keyword: "GR00T", weight: 14 }
+  - { keyword: "LeRobot", weight: 12 }
+  - { keyword: "Cosmos", weight: 12 }
+  - { keyword: "ROS 2", weight: 8 }
+  - { keyword: "Quadruped", weight: 10 }
+  - { keyword: "自动驾驶", weight: 8 }
+
+# 标题至少命中下列任一关键词才保留（宽进）
+match_any:
+  - Physical AI
+  - 物理AI
+  - 物理 AI
+  - Embodied
+  - 具身
+  - World Model
+  - 世界模型
+  - VLA
+  - Vision-Language
+  - Vision Language
+  - Humanoid
+  - 人形
+  - Spatial Intelligence
+  - 空间智能
+  - Digital Twin
+  - 数字孪生
+  - OpenUSD
+  - Omniverse
+  - Isaac
+  - Simulation
+  - 仿真
+  - Sim2Real
+  - MuJoCo
+  - Synthetic Data
+  - 合成数据
+  - Robot
+  - 机器人
+  - GR00T
+  - LeRobot
+  - Cosmos
+  - 自动驾驶
+  - Robotics
+  - Foundation Model
+  - PhysX
+  - SimReady

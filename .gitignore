@@ -7,4 +7,5 @@ __pycache__/
 .superpowers/
 config/news_digest.yaml
 .news_digest_state.json
+.news_digest_sent.json
 

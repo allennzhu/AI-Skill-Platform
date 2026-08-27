@@ -3,7 +3,9 @@
 FastAPI agent shell with LLM-driven chat and direct skill execution.
 对外由 **51PM** 代理 `/manage_api/ai_skill/execute`、`/manage_api/ai_skill/chat`；本服务仅内网监听，浏览器不要直连。
 
-模型凭据来自用户在 51PM 配置的个人 API Key（按请求 resolve），进程内无全局 `LLM_BASE_URL` / `LLM_API_KEY`。
+模型凭据来自用户在 51PM 配置的个人 API Key（按请求 resolve），进程内无全局 `LLM_BASE_URL` / `LLM_API_KEY`，**不使用本地模型**。
+
+整体架构见 [`docs/architecture.md`](docs/architecture.md)。
 
 ## Requirements
 
@@ -66,11 +68,27 @@ curl -s -X POST http://127.0.0.1:8000/v1/execute \
 
 ## 物理 AI 资讯定时推送
 
-工作日按配置时段采集中文物理 AI 资讯，生成「今日看点」蓝头飞书卡片，推送到指定群。与 skill / 用户 OAuth LLM 无关。
+工作日分 **两次** 推送飞书群：早间 **行业资讯**、晚间 **技术情报**。与 skill / 用户 OAuth LLM 无关。
 
-1. 复制配置：`copy config\news_digest.example.yaml config\news_digest.yaml`（Linux/macOS 用 `cp`）
-2. 在 `.env` 填写：`FEISHU_APP_ID`、`FEISHU_APP_SECRET`、`FEISHU_CHAT_OUTSOURCE`，以及 `NEWS_DIGEST_LLM_*`
-3. 预览（不发群）：`python -m app.news_digest --dry-run`
-4. 试推：去掉 `--dry-run`；定时推送将 `NEWS_DIGEST_ENABLED=true`（或 YAML `enabled: true`）后启动 uvicorn
+1. 复制配置：`copy config\news_digest.example.yaml config\news_digest.yaml`
+2. `.env` 填写：`FEISHU_APP_ID`、`FEISHU_APP_SECRET`、`FEISHU_CHAT_OUTSOURCE`、`NEWS_DIGEST_LLM_*`
+3. 预览某一班：
+   - `python -m app.news_digest --channel news --dry-run`
+   - `python -m app.news_digest --channel tech --dry-run`
+4. 正式推送去掉 `--dry-run`；定时需 `NEWS_DIGEST_ENABLED=true` 后启动 uvicorn
+5. **同一飞书群**内已成功推送的文章默认 **7 天内不再推**（URL 或近似标题，按 `chat_id` 隔离）；记录在 `.news_digest_sent.json`，`dry-run` 不写入。窗口可改 `digest.suppress_hours`
 
-规格与计划见 `docs/superpowers/specs/2026-08-26-physical-ai-news-digest-design.md`。
+### 当前可爬来源
+
+| 频道 | 来源 |
+|---|---|
+| 行业资讯 | 至顶网、ZAKER、量子位、TechCrunch AI（关键词筛选） |
+| 技术情报 | 英伟达中文博客 + Physical AI RSS、NVIDIA Newsroom、IEEE Spectrum Robotics、arXiv、Hugging Face Blog |
+
+已下线不可爬源：高工机器人（503）、机器之心（反爬）、36氪搜索页、The Robot Report / RBR（403）。
+
+关键词与重要性权重可改：`config/news_digest_keywords.yaml`（Physical AI / 世界模型 / 仿真训练等）。评分低于 `digest.min_score` 的条目不会进精选。
+
+英文条目保留原文链接，**摘要强制中文 AI 阅读**。
+
+规格：`docs/superpowers/specs/2026-08-26-physical-ai-news-digest-design.md`

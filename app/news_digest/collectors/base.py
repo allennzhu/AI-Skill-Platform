@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 
 import httpx
 
+from app.news_digest.keywords import title_matches as _title_matches
 from app.news_digest.models import Article
 
 logger = logging.getLogger(__name__)
@@ -16,17 +17,6 @@ DEFAULT_HEADERS = {
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     )
 }
-
-PHYSICAL_AI_KEYWORDS = (
-    "物理AI",
-    "物理 AI",
-    "Physical AI",
-    "具身",
-    "人形机器人",
-    "机器人",
-    "世界模型",
-    "自动驾驶",
-)
 
 
 class Collector(Protocol):
@@ -53,15 +43,23 @@ def absolutize(base: str, href: str) -> str:
     return urljoin(base, href)
 
 
-def title_matches_keywords(title: str, keywords: tuple[str, ...] = PHYSICAL_AI_KEYWORDS) -> bool:
-    return any(k.lower() in title.lower() for k in keywords)
+def title_matches_keywords(title: str, keywords: tuple[str, ...] | None = None) -> bool:
+    """兼容旧调用；优先走可配置关键词表。"""
+    if keywords is None:
+        return _title_matches(title)
+    lower = title.lower()
+    return any(k.lower() in lower for k in keywords)
 
 
 def get_collector(source_id: str) -> Collector:
     from app.news_digest.collectors import (
-        gg_robot,
-        jiqizhixin,
+        arxiv_pai,
+        huggingface,
+        ieee,
+        nvidia,
+        nvidia_news,
         qbitai,
+        techcrunch,
         zaker,
         zhiding,
     )
@@ -69,9 +67,13 @@ def get_collector(source_id: str) -> Collector:
     mapping: dict[str, Collector] = {
         zhiding.ZhidingPhysicalAICollector.source_id: zhiding.ZhidingPhysicalAICollector(),
         zaker.ZakerPhysicalAICollector.source_id: zaker.ZakerPhysicalAICollector(),
-        jiqizhixin.JiqizhixinEmbodiedCollector.source_id: jiqizhixin.JiqizhixinEmbodiedCollector(),
         qbitai.QbitaiRoboticsCollector.source_id: qbitai.QbitaiRoboticsCollector(),
-        gg_robot.GgRobotCollector.source_id: gg_robot.GgRobotCollector(),
+        nvidia.NvidiaPhysicalAICollector.source_id: nvidia.NvidiaPhysicalAICollector(),
+        nvidia_news.NvidiaNewsroomCollector.source_id: nvidia_news.NvidiaNewsroomCollector(),
+        arxiv_pai.ArxivPhysicalAICollector.source_id: arxiv_pai.ArxivPhysicalAICollector(),
+        huggingface.HuggingFaceBlogCollector.source_id: huggingface.HuggingFaceBlogCollector(),
+        ieee.IeeeRoboticsCollector.source_id: ieee.IeeeRoboticsCollector(),
+        techcrunch.TechCrunchAICollector.source_id: techcrunch.TechCrunchAICollector(),
     }
     if source_id not in mapping:
         raise KeyError(f"unknown source_id: {source_id}")

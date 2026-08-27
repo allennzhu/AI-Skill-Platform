@@ -2,32 +2,71 @@ enabled: true
 timezone: Asia/Shanghai
 
 schedule:
-  weekdays: [1, 2, 3, 4, 5]   # Monday=1 … Sunday=7
-  times: ["09:00", "18:00"]
+  weekdays: [1, 2, 3, 4, 5]
+  # 分两次推送：早间行业资讯 / 晚间技术情报
+  pushes:
+    - id: news
+      channel: news
+      times: ["09:00"]
+      title_suffix: 行业资讯
+      subtitle: 物理 AI 行业资讯 · 工作日
+    - id: tech
+      channel: tech
+      times: ["18:00"]
+      title_suffix: 技术情报
+      subtitle: 物理 AI 技术情报 · 工作日
 
 targets:
   - outsource
-  # - physical-ai-team
 
+# 仅保留实测可爬来源；关键词见 config/news_digest_keywords.yaml
 sources:
+  # —— 行业资讯 ——
   - id: zhiding_physical_ai
     name: 至顶网·物理AI
     enabled: true
+    channel: news
   - id: zaker_physical_ai
     name: ZAKER·物理AI
     enabled: true
-  - id: jiqizhixin_embodied
-    name: 机器之心·具身/机器人
-    enabled: true
+    channel: news
   - id: qbitai_robotics
     name: 量子位·机器人/具身
     enabled: true
-  - id: gg_robot
-    name: 高工机器人
+    channel: both
+  - id: techcrunch_ai
+    name: TechCrunch AI（关键词筛选+中文摘要）
     enabled: true
+    channel: news
+
+  # —— 技术情报 ——
+  - id: nvidia_physical_ai
+    name: NVIDIA·Physical AI（中文站优先）
+    enabled: true
+    channel: tech
+  - id: nvidia_newsroom
+    name: NVIDIA Newsroom（关键词筛选）
+    enabled: true
+    channel: tech
+  - id: ieee_robotics
+    name: IEEE Spectrum Robotics
+    enabled: true
+    channel: tech
+  - id: arxiv_physical_ai
+    name: arXiv·Physical AI / World Model / Sim（英文+中文摘要）
+    enabled: true
+    channel: tech
+  - id: huggingface_blog
+    name: Hugging Face Blog（机器人/具身/仿真相关）
+    enabled: true
+    channel: tech
 
 digest:
   max_items: 8
   lookback_hours: 168
   skip_if_empty: true
   card_style: blue_header
+  # 关键词+来源可信度评分下限（见 keywords.py）
+  min_score: 40
+  # 同一飞书群内已成功推送的文章，N 小时内不再推（默认 7 天；dry-run 不写入）
+  suppress_hours: 168

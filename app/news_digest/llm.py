@@ -64,19 +64,33 @@ def generate_insight(
     model: str,
     http: httpx.Client | None = None,
     timeout: float = 60.0,
+    channel: str = "news",
 ) -> str:
     if not items:
         raise ValueError("no items for insight")
     owns = http is None
     client = http or httpx.Client(timeout=timeout)
     try:
-        lines = [f"- {a.title}（{a.source_name}）" for a in items]
-        prompt = (
-            "你是行业分析助手。根据下列物理 AI / 具身智能相关资讯标题，"
-            "用中文写一段「今日看点」，60～120 字，概括市场与技术动向。"
-            "不要编造条目中未出现的公司名或数字。\n\n"
-            + "\n".join(lines)
-        )
+        lines = [
+            f"- {a.title}（{a.source_name}"
+            + (f"，分{a.importance_score}" if a.importance_score is not None else "")
+            + "）"
+            for a in items
+        ]
+        if channel == "tech":
+            prompt = (
+                "你是 Physical AI 技术情报编辑。根据下列技术/研究资讯，"
+                "用中文写一段「今日技术看点」（80～140 字），侧重世界模型、VLA、仿真训练、"
+                "数字孪生、开源与论文突破。不要编造条目中未出现的公司名或数字。\n\n"
+                + "\n".join(lines)
+            )
+        else:
+            prompt = (
+                "你是 Physical AI 行业分析助手。根据下列行业资讯，"
+                "用中文写一段「今日资讯看点」（60～120 字），侧重融资、产品、商业化与产业趋势。"
+                "不要编造条目中未出现的公司名或数字。\n\n"
+                + "\n".join(lines)
+            )
         return _chat_completion(
             base_url=base_url,
             api_key=api_key,
@@ -97,6 +111,7 @@ def build_insight(
     api_key: str,
     model: str,
     http: httpx.Client | None = None,
+    channel: str = "news",
 ) -> str | None:
     try:
         return generate_insight(
@@ -105,6 +120,7 @@ def build_insight(
             api_key=api_key,
             model=model,
             http=http,
+            channel=channel,
         )
     except Exception:
         logger.exception("insight generation failed")
