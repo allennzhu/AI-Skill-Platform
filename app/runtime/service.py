@@ -98,7 +98,6 @@ class RuntimeService:
                 status="unknown_intent",
                 intent=intent,
                 slots=dict(session.slots),
-                reply="暂时无法处理这句话，请换一种说法，或说明你想做工作总结、填工时还是确认工时。",
             )
 
         missing_slots = self.slot_manager.missing(

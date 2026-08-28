@@ -21,7 +21,10 @@ slots:
       description: 要总结的部门，可用简称（如场景C、测试）
     - name: user_note
       type: string
-      description: 用户补充说明（如「打个分」「这周做什么」）
+      description: 用户补充说明（如「这周做什么」「重点写风险」）
+    - name: output_format
+      type: string
+      description: 用户自定义输出格式/结构要求（如「只要 bullet 列表」「不要评分」「按周报模板写」）；有则优先于默认八节模板
     - name: scope
       type: string
       description: personal（个人总结）或 department（部门总结）；不传则按数据中人数推断

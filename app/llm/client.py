@@ -18,6 +18,13 @@ _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504, 520, 522, 524}
 class LLMClient(Protocol):
     def complete(self, system: str, user: str | list[dict[str, Any]]) -> str: ...
 
+    def complete_messages(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.7,
+    ) -> str: ...
+
 
 class _ProviderResponseError(Exception):
     """OpenAI 兼容接口 HTTP 200，但 body 是 error、没有 choices。"""
@@ -249,12 +256,83 @@ class HttpLLMClient:
             status_code=502,
         ) from last_exc
 
+    def complete_messages(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.7,
+    ) -> str:
+        attempts = self.retry_times + 1
+        last_exc: BaseException | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                body: dict[str, Any] = {
+                    "model": self.model,
+                    "messages": messages,
+                    "temperature": temperature,
+                    "max_tokens": 8192,
+                }
+                response = httpx.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json=body,
+                    timeout=self.timeout,
+                )
+                response.raise_for_status()
+                return _extract_chat_content(response.json())
+            except (httpx.HTTPError, _ProviderResponseError, KeyError, IndexError, TypeError, ValueError) as exc:
+                last_exc = exc
+                if attempt < attempts and _is_retryable(exc):
+                    logger.warning(
+                        "LLM request retryable failure (attempt %s/%s): base_url=%s model=%s cause=%s: %s",
+                        attempt,
+                        attempts,
+                        self.base_url,
+                        self.model,
+                        type(exc).__name__,
+                        exc,
+                    )
+                    time.sleep(self.retry_backoff_seconds)
+                    continue
+                logger.error(
+                    "LLM request failed: base_url=%s model=%s cause=%s: %s",
+                    self.base_url,
+                    self.model,
+                    type(exc).__name__,
+                    exc,
+                )
+                raise AppError(
+                    code="llm_error",
+                    message=_friendly_llm_message(exc),
+                    status_code=502,
+                ) from exc
+        raise AppError(
+            code="llm_error",
+            message=_friendly_llm_message(last_exc) if last_exc else "模型调用失败，请稍后重试",
+            status_code=502,
+        ) from last_exc
+
 
 class FakeLLMClient:
-    def __init__(self, scripted: str | Callable[[str, str | list[dict[str, Any]]], str]):
+    def __init__(
+        self,
+        scripted: str
+        | Callable[[str, str | list[dict[str, Any]]], str]
+        | Callable[..., str],
+    ):
         self.scripted = scripted
 
     def complete(self, system: str, user: str | list[dict[str, Any]]) -> str:
         if callable(self.scripted):
             return self.scripted(system, user)
+        return self.scripted
+
+    def complete_messages(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.7,
+    ) -> str:
+        if callable(self.scripted):
+            return self.scripted(messages, temperature=temperature)
         return self.scripted

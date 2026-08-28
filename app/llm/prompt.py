@@ -31,7 +31,8 @@ def build_system_prompt(
         "- Fill slots you can extract from the user message. Omit slots you cannot extract.\n"
         "- Never invent backend-assembled slots such as context / items / KPI payloads.\n"
         "- person_name and dept_name should be the words the user said (aliases like 场景c are OK).\n"
-        "- Put extra instructions (打分, 重点) into user_note or question when those slots exist.\n\n"
+        "- Put extra instructions (打分, 重点, 风险) into user_note when those slots exist.\n"
+        "- Put custom output structure/style requirements (e.g. 只要列表, 不要评分, 按周报格式) into output_format for work_hours_ai_summary.\n\n"
         "Supported intents:\n"
         f"{intents_doc.strip()}"
     )

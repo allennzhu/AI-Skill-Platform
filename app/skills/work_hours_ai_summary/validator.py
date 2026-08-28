@@ -27,6 +27,10 @@ def validate(slots: dict[str, Any]) -> None:
     if note is not None and not isinstance(note, str):
         raise ValueError("user_note must be a string")
 
+    output_format = slots.get("output_format")
+    if output_format is not None and not isinstance(output_format, str):
+        raise ValueError("output_format must be a string")
+
     scope = slots.get("scope")
     if scope is not None and scope not in ("personal", "department"):
         raise ValueError("scope must be personal or department")

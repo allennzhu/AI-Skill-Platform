@@ -10,6 +10,7 @@ from app.api.v1 import health as health_api
 from app.api.v1 import route as route_api
 from app.config import get_settings
 from app.conversation.controller import ConversationController
+from app.conversation.chat import ChatService
 from app.llm.client import LLMClient
 from app.runtime.registry import SkillRegistry
 from app.runtime.service import RuntimeService
@@ -50,6 +51,8 @@ def create_app(llm_client: LLMClient | None = None) -> FastAPI:
     app.state.conversation = ConversationController(
         app.state.runtime,
         llm_client,
+        chat_service=ChatService(app.state.runtime.sessions, settings),
+        settings=settings,
     )
     register_exception_handlers(app)
     app.include_router(health_api.router)

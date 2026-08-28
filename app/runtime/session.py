@@ -11,6 +11,7 @@ class SessionData:
     session_id: str
     intent: Optional[str] = None
     slots: dict[str, Any] = field(default_factory=dict)
+    messages: list[dict[str, str]] = field(default_factory=list)
     updated_at: float = field(default_factory=time.time)
 
 
@@ -46,4 +47,22 @@ class SessionStore:
             data.intent = intent
         data.slots.update(slots or {})
         data.updated_at = time.time()
+        return data
+
+    def append_message(
+        self, data: SessionData, role: str, content: str
+    ) -> SessionData:
+        data.messages.append({"role": role, "content": content})
+        data.updated_at = time.time()
+        return data
+
+    def clear_messages(self, data: SessionData) -> SessionData:
+        data.messages = []
+        data.updated_at = time.time()
+        return data
+
+    def trim_messages(self, data: SessionData, max_rounds: int) -> SessionData:
+        max_messages = max_rounds * 2
+        if len(data.messages) > max_messages:
+            data.messages = data.messages[-max_messages:]
         return data

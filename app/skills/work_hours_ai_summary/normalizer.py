@@ -85,6 +85,9 @@ def normalize(slots: dict[str, Any]) -> dict[str, Any]:
     note = slots.get("user_note")
     if isinstance(note, str) and note.strip():
         out["user_note"] = note.strip()[:2000]
+    fmt = slots.get("output_format")
+    if isinstance(fmt, str) and fmt.strip():
+        out["output_format"] = fmt.strip()[:2000]
     scope = slots.get("scope")
     if scope in ("personal", "department"):
         out["scope"] = scope

@@ -89,9 +89,12 @@ flowchart TB
 
 | 接口 | 作用 |
 |------|------|
-| `POST /v1/route` | 自然语言 → 意图（intent）+ 槽位（slots），可多轮补槽 |
+| `POST /v1/route` | 自然语言 → 意图（intent）+ 槽位（slots），可多轮补槽；未命中技能时返回 `status=chat` 通用对话 |
+| `POST /v1/chat` | 路由 + 执行一体；未命中技能时同样走通用对话 |
 | `POST /v1/execute` | 按 intent 执行对应 Skill |
 | `GET /health` | 健康检查 |
+
+未命中任何已注册技能时，若 `CHAT_ENABLED=true`（默认），系统基于 `session.messages` 进行多轮通用对话；`CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` 可配置助手人设，`CHAT_HISTORY_LIMIT` 控制保留轮数（默认 10）。
 
 Skill 约定：
 
@@ -149,6 +152,7 @@ Skill 约定：
 
 - **必须真正 @ 本机器人**（`mentioned_type=bot` 或名称含 51PM 等），`@别人` 不会触发
 - 文本中的 `@_user_N` 必须先剥离，避免被误当成人员姓名
+- **工作总结**（`feishu_ai_summary`）：私聊与群聊均支持；群聊须 @ 机器人，未点名人员时总结发送者本人
 
 ---
 
@@ -197,6 +201,10 @@ Skill 约定：
 
 - `BIZ_BASE_URL`：正式环境 51PM 地址（供 resolve）  
 - `BIZ_INTERNAL_SECRET`：与 51PM `aiApiKey.internalSecret` 一致  
+- `CHAT_ENABLED`：是否开启未命中技能时的通用对话兜底（默认 `true`）  
+- `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE`：通用对话 system prompt  
+- `CHAT_HISTORY_LIMIT`：多轮对话保留轮数（默认 `10`）  
+- `CHAT_TEMPERATURE`：通用对话温度（默认 `0.7`）  
 - 仅内网监听；浏览器不要直连  
 
 用户侧：在 51PM「我的工作台 → 51PM Agent 配置」中新增 API Key，并设默认模型。
