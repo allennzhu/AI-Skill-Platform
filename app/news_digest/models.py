@@ -50,11 +50,20 @@ class SourceConfig(BaseModel):
 class DigestConfig(BaseModel):
     max_items: int = 8
     lookback_hours: int = 168
+    # 行业资讯候选池：允许更久以前的文章（0=不按发布时间过滤）
+    news_lookback_hours: int = 2160
+    # 技术情报仍偏近期
+    tech_lookback_hours: int = 168
     skip_if_empty: bool = True
     card_style: str = "blue_header"
     min_score: float = 40.0
     # 同一飞书群内，已推送文章在此窗口内不再入选（默认 7 天）
     suppress_hours: int = 168
+
+    def lookback_for(self, channel: Literal["news", "tech"]) -> int:
+        if channel == "news":
+            return self.news_lookback_hours
+        return self.tech_lookback_hours
 
 
 class NewsDigestSettings(BaseModel):

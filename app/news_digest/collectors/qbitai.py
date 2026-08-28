@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 import httpx
 from bs4 import BeautifulSoup
@@ -13,7 +14,17 @@ from app.news_digest.collectors.base import (
 from app.news_digest.models import Article
 
 LIST_URL = "https://www.qbitai.com/"
-_ARTICLE_RE = re.compile(r"qbitai\.com/\d{4}/\d{2}/\d+\.html")
+_ARTICLE_RE = re.compile(r"qbitai\.com/(\d{4})/(\d{2})/(\d+)\.html")
+
+
+def _published_from_url(url: str) -> datetime | None:
+    m = _ARTICLE_RE.search(url)
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), 1)
+    except ValueError:
+        return None
 
 
 class QbitaiRoboticsCollector:
@@ -47,6 +58,7 @@ class QbitaiRoboticsCollector:
                     url=url,
                     source_id=self.source_id,
                     source_name=self.source_name,
+                    published_at=_published_from_url(url),
                 )
             )
         return items

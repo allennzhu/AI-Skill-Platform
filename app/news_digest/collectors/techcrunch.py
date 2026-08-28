@@ -25,4 +25,4 @@ class TechCrunchAICollector:
             limit=40,
         )
         # AI 大类很宽，必须命中 Physical AI 相关关键词
-        return [a for a in items if title_matches(a.title)][:12]
+        return [a for a in items if title_matches(a.title)][:15]

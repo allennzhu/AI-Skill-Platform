@@ -18,6 +18,14 @@ SOURCE_RELIABILITY: dict[str, float] = {
     "qbitai_robotics": 0.85,
     "zaker_physical_ai": 0.7,
     "techcrunch_ai": 0.8,
+    "robotics_tomorrow": 0.85,
+    "newatlas_robotics": 0.85,
+    "theverge_ai": 0.8,
+    "wired_ai": 0.85,
+    "mit_tr_ai": 0.9,
+    "ars_technica": 0.85,
+    "ieee_ai": 0.95,
+    "bbc_tech": 0.85,
 }
 
 # 分类标签（飞书卡片展示用）

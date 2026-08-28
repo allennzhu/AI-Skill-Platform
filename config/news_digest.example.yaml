@@ -21,7 +21,7 @@ targets:
 
 # 仅保留实测可爬来源；关键词见 config/news_digest_keywords.yaml
 sources:
-  # —— 行业资讯 ——
+  # —— 行业资讯（中文 + 国外 RSS）——
   - id: zhiding_physical_ai
     name: 至顶网·物理AI
     enabled: true
@@ -38,18 +38,50 @@ sources:
     name: TechCrunch AI（关键词筛选+中文摘要）
     enabled: true
     channel: news
+  - id: nvidia_newsroom
+    name: NVIDIA Newsroom（产业/合作新闻）
+    enabled: true
+    channel: both
+  - id: ieee_robotics
+    name: IEEE Spectrum Robotics
+    enabled: true
+    channel: both
+  - id: ieee_ai
+    name: IEEE Spectrum AI
+    enabled: true
+    channel: news
+  - id: robotics_tomorrow
+    name: Robotics Tomorrow（产业新闻）
+    enabled: true
+    channel: news
+  - id: newatlas_robotics
+    name: New Atlas Robotics
+    enabled: true
+    channel: news
+  - id: wired_ai
+    name: Wired AI
+    enabled: true
+    channel: news
+  - id: theverge_ai
+    name: The Verge AI
+    enabled: true
+    channel: news
+  - id: mit_tr_ai
+    name: MIT Technology Review AI
+    enabled: true
+    channel: news
+  - id: ars_technica
+    name: Ars Technica
+    enabled: true
+    channel: news
+  - id: bbc_tech
+    name: BBC Technology
+    enabled: true
+    channel: news
 
   # —— 技术情报 ——
   - id: nvidia_physical_ai
     name: NVIDIA·Physical AI（中文站优先）
-    enabled: true
-    channel: tech
-  - id: nvidia_newsroom
-    name: NVIDIA Newsroom（关键词筛选）
-    enabled: true
-    channel: tech
-  - id: ieee_robotics
-    name: IEEE Spectrum Robotics
     enabled: true
     channel: tech
   - id: arxiv_physical_ai
@@ -64,6 +96,9 @@ sources:
 digest:
   max_items: 8
   lookback_hours: 168
+  # 行业资讯：站点历史文章也进候选池（90 天；设为 0 则完全不按发布时间过滤）
+  news_lookback_hours: 2160
+  tech_lookback_hours: 168
   skip_if_empty: true
   card_style: blue_header
   # 关键词+来源可信度评分下限（见 keywords.py）

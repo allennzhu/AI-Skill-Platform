@@ -88,17 +88,23 @@ def run_digest(
             raise RuntimeError(f"no sources for channel={push.channel}")
 
         collector = collect_fn or collect_all
+        lookback_hours = settings.digest.lookback_for(push.channel)
         raw = collector(
             enabled_ids,
             http=client,
-            lookback_hours=settings.digest.lookback_hours,
+            lookback_hours=lookback_hours,
         )
         counts = Counter(a.source_id for a in raw)
-        logger.info("channel=%s collected sources=%s", push.channel, dict(counts))
+        logger.info(
+            "channel=%s lookback_hours=%s collected sources=%s",
+            push.channel,
+            lookback_hours,
+            dict(counts),
+        )
         filtered = filter_by_lookback(
             raw,
             now=generated_at,
-            lookback_hours=settings.digest.lookback_hours,
+            lookback_hours=lookback_hours,
         )
         deduped = dedupe_articles(filtered)
         sent_entries = load_sent()

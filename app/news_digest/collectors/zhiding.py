@@ -10,6 +10,7 @@ from app.news_digest.collectors.base import absolutize, decode_response_text
 from app.news_digest.models import Article
 
 LIST_URL = "https://www.zhiding.cn/files/klist-0-357853-1.htm"
+MAX_PAGES = 3
 
 
 class ZhidingPhysicalAICollector:
@@ -18,10 +19,24 @@ class ZhidingPhysicalAICollector:
 
     def fetch(self, *, http: httpx.Client, lookback_hours: int) -> list[Article]:
         del lookback_hours
-        resp = http.get(LIST_URL, headers={"User-Agent": "Mozilla/5.0"})
-        resp.raise_for_status()
-        html = decode_response_text(resp)
-        return self.parse_html(html, base_url=str(resp.url))
+        items: list[Article] = []
+        seen: set[str] = set()
+        for page in range(1, MAX_PAGES + 1):
+            url = LIST_URL if page == 1 else LIST_URL.replace("-1.htm", f"-{page}.htm")
+            resp = http.get(url, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code != 200:
+                break
+            batch = self.parse_html(decode_response_text(resp), base_url=str(resp.url))
+            new = 0
+            for article in batch:
+                if article.url in seen:
+                    continue
+                seen.add(article.url)
+                items.append(article)
+                new += 1
+            if page > 1 and new == 0:
+                break
+        return items
 
     def parse_html(self, html: str, *, base_url: str = LIST_URL) -> list[Article]:
         soup = BeautifulSoup(html, "lxml")

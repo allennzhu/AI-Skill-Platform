@@ -56,6 +56,7 @@ def get_collector(source_id: str) -> Collector:
         arxiv_pai,
         huggingface,
         ieee,
+        international_news,
         nvidia,
         nvidia_news,
         qbitai,
@@ -74,6 +75,14 @@ def get_collector(source_id: str) -> Collector:
         huggingface.HuggingFaceBlogCollector.source_id: huggingface.HuggingFaceBlogCollector(),
         ieee.IeeeRoboticsCollector.source_id: ieee.IeeeRoboticsCollector(),
         techcrunch.TechCrunchAICollector.source_id: techcrunch.TechCrunchAICollector(),
+        international_news.RoboticsTomorrowCollector.source_id: international_news.RoboticsTomorrowCollector,
+        international_news.NewAtlasRoboticsCollector.source_id: international_news.NewAtlasRoboticsCollector,
+        international_news.TheVergeAICollector.source_id: international_news.TheVergeAICollector,
+        international_news.WiredAICollector.source_id: international_news.WiredAICollector,
+        international_news.MitTrAICollector.source_id: international_news.MitTrAICollector,
+        international_news.ArsTechnicaCollector.source_id: international_news.ArsTechnicaCollector,
+        international_news.IeeeSpectrumAICollector.source_id: international_news.IeeeSpectrumAICollector,
+        international_news.BbcTechCollector.source_id: international_news.BbcTechCollector,
     }
     if source_id not in mapping:
         raise KeyError(f"unknown source_id: {source_id}")

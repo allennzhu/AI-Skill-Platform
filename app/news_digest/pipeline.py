@@ -46,6 +46,9 @@ def filter_by_lookback(
     now: datetime,
     lookback_hours: int,
 ) -> list[Article]:
+    """lookback_hours <= 0 时不按发布时间过滤，保留站点历史文章进池。"""
+    if lookback_hours <= 0:
+        return list(items)
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
     cutoff = now - timedelta(hours=lookback_hours)

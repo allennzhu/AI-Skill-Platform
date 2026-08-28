@@ -77,12 +77,13 @@ curl -s -X POST http://127.0.0.1:8000/v1/execute \
    - `python -m app.news_digest --channel tech --dry-run`
 4. 正式推送去掉 `--dry-run`；定时需 `NEWS_DIGEST_ENABLED=true` 后启动 uvicorn
 5. **同一飞书群**内已成功推送的文章默认 **7 天内不再推**（URL 或近似标题，按 `chat_id` 隔离）；记录在 `.news_digest_sent.json`，`dry-run` 不写入。窗口可改 `digest.suppress_hours`
+6. **行业资讯候选池**默认保留 **90 天内**站点文章（`news_lookback_hours: 2160`）；设为 `0` 则历史文章也进池，仍受「7 天群内去重」约束
 
 ### 当前可爬来源
 
 | 频道 | 来源 |
 |---|---|
-| 行业资讯 | 至顶网、ZAKER、量子位、TechCrunch AI（关键词筛选） |
+| 行业资讯 | 至顶网、ZAKER、量子位、TechCrunch AI、NVIDIA Newsroom、IEEE Spectrum（Robotics/AI）、Robotics Tomorrow、New Atlas、Wired / The Verge / MIT TR / Ars / BBC 等国外 RSS（关键词筛选 + 中文摘要） |
 | 技术情报 | 英伟达中文博客 + Physical AI RSS、NVIDIA Newsroom、IEEE Spectrum Robotics、arXiv、Hugging Face Blog |
 
 已下线不可爬源：高工机器人（503）、机器之心（反爬）、36氪搜索页、The Robot Report / RBR（403）。
