@@ -22,7 +22,7 @@ class TechCrunchAICollector:
             source_id=self.source_id,
             source_name=self.source_name,
             source_home_url=HOME,
-            limit=40,
+            limit=50,
         )
         # AI 大类很宽，必须命中 Physical AI 相关关键词
-        return [a for a in items if title_matches(a.title)][:15]
+        return [a for a in items if title_matches(a.title)][:20]

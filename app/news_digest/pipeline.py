@@ -93,13 +93,28 @@ def dedupe_articles(items: list[Article]) -> list[Article]:
     return out
 
 
+def _article_timestamp(article: Article) -> float:
+    if article.published_at is None:
+        return 0.0
+    ts = article.published_at
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.timestamp()
+
+
+def _recency_sort_key(article: Article) -> tuple[bool, float, float]:
+    ts = _article_timestamp(article)
+    return (ts > 0, ts, float(article.importance_score or 0.0))
+
+
 def select_articles(
     items: list[Article],
     *,
     max_items: int,
     min_score: float = 0.0,
+    prefer_recency: bool = True,
 ) -> list[Article]:
-    """重要性过滤后，按来源轮询混排（来源内按分数/时效排序）。"""
+    """优先高分最新稿；不足 max_items 时用相关低分稿补满（已推过的由上层 suppress 过滤）。"""
     if max_items <= 0 or not items:
         return []
 
@@ -110,15 +125,21 @@ def select_articles(
         score = article.importance_score
         if score is None:
             score = score_article(article.title, article.source_id)
-        if score < min_score:
-            continue
-        topics = article.topics or matched_topics(article.title)
+        topics = article.topics or matched_topics(article.title, source_id=article.source_id)
         scored.append(
             article.model_copy(update={"importance_score": score, "topics": topics})
         )
 
     if not scored:
         return []
+
+    preferred = [a for a in scored if float(a.importance_score or 0.0) >= min_score]
+    fillers = [a for a in scored if float(a.importance_score or 0.0) < min_score]
+
+    if prefer_recency:
+        preferred.sort(key=_recency_sort_key, reverse=True)
+        fillers.sort(key=_recency_sort_key, reverse=True)
+        return (preferred + fillers)[:max_items]
 
     def sort_key(article: Article) -> tuple[float, int, float]:
         score = float(article.importance_score or 0.0)

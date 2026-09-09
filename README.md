@@ -77,7 +77,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/execute \
    - `python -m app.news_digest --channel tech --dry-run`
 4. 正式推送去掉 `--dry-run`；定时需 `NEWS_DIGEST_ENABLED=true` 后启动 uvicorn
 5. **同一飞书群**内已成功推送的文章默认 **7 天内不再推**（URL 或近似标题，按 `chat_id` 隔离）；记录在 `.news_digest_sent.json`，`dry-run` 不写入。窗口可改 `digest.suppress_hours`
-6. **行业资讯候选池**默认保留 **90 天内**站点文章（`news_lookback_hours: 2160`）；设为 `0` 则历史文章也进池，仍受「7 天群内去重」约束
+6. **行业资讯**优先最新高分稿，不够 8 条用未推过的历史相关稿补满。`news_lookback_hours: 0` 表示不按发布时间截断。飞书**发送成功后**才写入 `.news_digest_sent.json`
 
 ### 当前可爬来源
 
@@ -90,6 +90,6 @@ curl -s -X POST http://127.0.0.1:8000/v1/execute \
 
 关键词与重要性权重可改：`config/news_digest_keywords.yaml`（Physical AI / 世界模型 / 仿真训练等）。评分低于 `digest.min_score` 的条目不会进精选。
 
-英文条目保留原文链接，**摘要强制中文 AI 阅读**。
+英文条目保留原文链接，**摘要统一中文 AI 阅读/翻译**。
 
 规格：`docs/superpowers/specs/2026-08-26-physical-ai-news-digest-design.md`

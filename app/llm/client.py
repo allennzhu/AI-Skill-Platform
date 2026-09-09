@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 import json
 import logging
@@ -15,6 +16,19 @@ logger = logging.getLogger(__name__)
 _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504, 520, 522, 524}
 
 
+@dataclass
+class LLMToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass
+class LLMCompletion:
+    content: str | None = None
+    tool_calls: list[LLMToolCall] = field(default_factory=list)
+
+
 class LLMClient(Protocol):
     def complete(self, system: str, user: str | list[dict[str, Any]]) -> str: ...
 
@@ -24,6 +38,14 @@ class LLMClient(Protocol):
         *,
         temperature: float = 0.7,
     ) -> str: ...
+
+    def complete_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> LLMCompletion: ...
 
 
 class _ProviderResponseError(Exception):
@@ -134,6 +156,48 @@ def _extract_chat_content(payload: object) -> str:
         )
         raise ValueError("模型没有返回可解析正文（常见于推理模型把 token 用尽）")
     return joined
+
+
+def _parse_tools_completion(payload: object) -> LLMCompletion:
+    if not isinstance(payload, dict):
+        raise ValueError("模型返回不是 JSON 对象")
+    err = payload.get("error")
+    if err:
+        if isinstance(err, dict):
+            msg = str(err.get("message") or err.get("msg") or err).strip()
+            code = _as_int_code(err.get("code") or err.get("status"))
+        else:
+            msg = str(err).strip()
+            code = None
+        raise _ProviderResponseError(msg or "模型服务返回错误", code)
+
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        logger.error(
+            "LLM tools empty choices: payload_keys=%s",
+            list(payload.keys()),
+        )
+        raise ValueError(
+            "模型未返回 choices（当前模型可能不支持 function calling，请更换 GPT-4o / Claude 3.5 等支持工具的模型）"
+        )
+
+    first = choices[0] if isinstance(choices[0], dict) else {}
+    message = first.get("message") if isinstance(first.get("message"), dict) else {}
+    content = _stringify_chat_content(message.get("content"))
+    tool_calls_raw = message.get("tool_calls") or first.get("tool_calls") or []
+    tool_calls: list[LLMToolCall] = []
+    for item in tool_calls_raw:
+        if not isinstance(item, dict):
+            continue
+        fn = item.get("function") if isinstance(item.get("function"), dict) else {}
+        tool_calls.append(
+            LLMToolCall(
+                id=str(item.get("id") or ""),
+                name=str(fn.get("name") or ""),
+                arguments=str(fn.get("arguments") or "{}"),
+            )
+        )
+    return LLMCompletion(content=content or None, tool_calls=tool_calls)
 
 
 def _is_retryable(exc: BaseException) -> bool:
@@ -312,6 +376,79 @@ class HttpLLMClient:
             status_code=502,
         ) from last_exc
 
+    def complete_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> LLMCompletion:
+        attempts = self.retry_times + 1
+        last_exc: BaseException | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                body: dict[str, Any] = {
+                    "model": self.model,
+                    "messages": messages,
+                    "tools": tools,
+                    "tool_choice": "auto",
+                    "temperature": temperature,
+                    "max_tokens": 8192,
+                }
+                response = httpx.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json=body,
+                    timeout=self.timeout,
+                )
+                if response.status_code >= 400:
+                    detail = response.text[:500]
+                    logger.error(
+                        "LLM tools request failed: status=%s model=%s body=%s",
+                        response.status_code,
+                        self.model,
+                        detail,
+                    )
+                    raise httpx.HTTPStatusError(
+                        f"{response.status_code} {detail}",
+                        request=response.request,
+                        response=response,
+                    )
+                response.raise_for_status()
+                payload = response.json()
+                return _parse_tools_completion(payload)
+            except AppError:
+                raise
+            except (httpx.HTTPError, _ProviderResponseError, KeyError, IndexError, TypeError, ValueError) as exc:
+                last_exc = exc
+                if attempt < attempts and _is_retryable(exc):
+                    logger.warning(
+                        "LLM tools request retryable failure (attempt %s/%s): model=%s cause=%s: %s",
+                        attempt,
+                        attempts,
+                        self.model,
+                        type(exc).__name__,
+                        exc,
+                    )
+                    time.sleep(self.retry_backoff_seconds)
+                    continue
+                logger.error(
+                    "LLM tools request failed: model=%s cause=%s: %s",
+                    self.model,
+                    type(exc).__name__,
+                    exc,
+                )
+                raise AppError(
+                    code="llm_error",
+                    message=_friendly_llm_message(exc),
+                    status_code=502,
+                ) from exc
+        raise AppError(
+            code="llm_error",
+            message=_friendly_llm_message(last_exc) if last_exc else "模型调用失败，请稍后重试",
+            status_code=502,
+        ) from last_exc
+
 
 class FakeLLMClient:
     def __init__(
@@ -336,3 +473,17 @@ class FakeLLMClient:
         if callable(self.scripted):
             return self.scripted(messages, temperature=temperature)
         return self.scripted
+
+    def complete_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> LLMCompletion:
+        if callable(self.scripted):
+            out = self.scripted(messages, tools=tools, temperature=temperature)
+            if isinstance(out, LLMCompletion):
+                return out
+            return LLMCompletion(content=str(out))
+        return LLMCompletion(content=self.scripted)

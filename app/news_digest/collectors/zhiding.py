@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -9,8 +10,24 @@ from bs4 import BeautifulSoup
 from app.news_digest.collectors.base import absolutize, decode_response_text
 from app.news_digest.models import Article
 
-LIST_URL = "https://www.zhiding.cn/files/klist-0-357853-1.htm"
-MAX_PAGES = 3
+# 频道首页最新；「查看更多」翻页列表
+CHANNEL_URL = "https://www.zhiding.cn/physical-ai/"
+LIST_URL_TMPL = "https://www.zhiding.cn/list-249-1-{page}-0-0.htm"
+MAX_LIST_PAGES = 12
+_DATE_IN_URL = re.compile(r"/(\d{4})/(\d{4})/")
+
+
+def _published_from_url(url: str) -> datetime | None:
+    m = _DATE_IN_URL.search(url)
+    if not m:
+        return None
+    try:
+        year = int(m.group(1))
+        month = int(m.group(2)[:2])
+        day = int(m.group(2)[2:])
+        return datetime(year, month, day)
+    except ValueError:
+        return None
 
 
 class ZhidingPhysicalAICollector:
@@ -21,12 +38,8 @@ class ZhidingPhysicalAICollector:
         del lookback_hours
         items: list[Article] = []
         seen: set[str] = set()
-        for page in range(1, MAX_PAGES + 1):
-            url = LIST_URL if page == 1 else LIST_URL.replace("-1.htm", f"-{page}.htm")
-            resp = http.get(url, headers={"User-Agent": "Mozilla/5.0"})
-            if resp.status_code != 200:
-                break
-            batch = self.parse_html(decode_response_text(resp), base_url=str(resp.url))
+
+        def merge(batch: list[Article]) -> int:
             new = 0
             for article in batch:
                 if article.url in seen:
@@ -34,11 +47,26 @@ class ZhidingPhysicalAICollector:
                 seen.add(article.url)
                 items.append(article)
                 new += 1
-            if page > 1 and new == 0:
+            return new
+
+        try:
+            resp = http.get(CHANNEL_URL, headers={"User-Agent": "Mozilla/5.0"})
+            resp.raise_for_status()
+            merge(self.parse_html(decode_response_text(resp), base_url=str(resp.url)))
+        except Exception:
+            pass
+
+        for page in range(1, MAX_LIST_PAGES + 1):
+            url = LIST_URL_TMPL.format(page=page)
+            resp = http.get(url, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code != 200:
+                break
+            added = merge(self.parse_html(decode_response_text(resp), base_url=str(resp.url)))
+            if page > 1 and added == 0:
                 break
         return items
 
-    def parse_html(self, html: str, *, base_url: str = LIST_URL) -> list[Article]:
+    def parse_html(self, html: str, *, base_url: str = CHANNEL_URL) -> list[Article]:
         soup = BeautifulSoup(html, "lxml")
         items: list[Article] = []
         seen: set[str] = set()
@@ -72,6 +100,8 @@ class ZhidingPhysicalAICollector:
                     published_at = datetime.strptime(raw, "%Y-%m-%d")
                 except ValueError:
                     published_at = None
+            if published_at is None:
+                published_at = _published_from_url(url)
 
             items.append(
                 Article(

@@ -28,6 +28,12 @@ SOURCE_RELIABILITY: dict[str, float] = {
     "bbc_tech": 0.85,
 }
 
+# 整站/栏目本身就是 Physical AI，不依赖标题关键词过滤
+# value = 重要性分数下限（确保进入精选优先档）
+DEDICATED_PHYSICAL_AI_SOURCES: dict[str, float] = {
+    "zhiding_physical_ai": 55.0,
+}
+
 # 分类标签（飞书卡片展示用）
 TOPIC_LABELS: dict[str, tuple[str, ...]] = {
     "Physical AI": ("Physical AI", "物理AI", "物理 AI"),
@@ -66,17 +72,19 @@ def title_matches(title: str, match_any: list[str] | None = None) -> bool:
     return any(k.lower() in lower for k in keys)
 
 
-def matched_topics(title: str) -> list[str]:
+def matched_topics(title: str, source_id: str | None = None) -> list[str]:
     lower = title.lower()
     out: list[str] = []
     for label, needles in TOPIC_LABELS.items():
         if any(n.lower() in lower for n in needles):
             out.append(label)
+    if source_id in DEDICATED_PHYSICAL_AI_SOURCES and "Physical AI" not in out:
+        out.insert(0, "Physical AI")
     return out
 
 
 def score_article(title: str, source_id: str, *, keywords_path: Path | None = None) -> float:
-    """0～100：关键词命中 + 来源可信度（文档重要性评分的轻量版）。"""
+    """0～100：关键词命中 + 来源可信度；专用物理AI栏目给分数下限。"""
     cfg = load_keyword_config(keywords_path)
     reliability = SOURCE_RELIABILITY.get(source_id, 0.75)
     score = reliability * 35.0
@@ -84,4 +92,6 @@ def score_article(title: str, source_id: str, *, keywords_path: Path | None = No
     for kw, weight in cfg["weights"].items():
         if kw.lower() in lower:
             score += weight
+    if source_id in DEDICATED_PHYSICAL_AI_SOURCES:
+        score = max(score, DEDICATED_PHYSICAL_AI_SOURCES[source_id])
     return float(min(100.0, round(score, 1)))

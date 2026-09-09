@@ -1,11 +1,13 @@
 from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import get_conversation_controller, get_runtime
-from app.api.v1.auth import resolve_request_llm
+from app.api.v1.auth import internal_user_id, resolve_request_llm
+from app.config import get_settings
 from app.conversation.controller import ConversationController
 from app.llm.credentials import reset_request_llm, set_request_llm
 from app.models.api import AgentResponse, RouteRequest
 from app.runtime.service import RuntimeService
+from app.tools.context import reset_operator_user_id, set_operator_user_id
 
 
 router = APIRouter()
@@ -22,9 +24,12 @@ def route(
     if err_res is not None:
         return err_res
 
+    settings = get_settings()
+    uid_token = set_operator_user_id(internal_user_id(request, settings))
     ctx_token = set_request_llm(resolved)
     try:
         result = controller.handle_route(body.message, body.session_id, body.today)
         return AgentResponse(**result.__dict__)
     finally:
         reset_request_llm(ctx_token)
+        reset_operator_user_id(uid_token)

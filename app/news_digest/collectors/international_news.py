@@ -7,8 +7,8 @@ RoboticsTomorrowCollector = RssKeywordCollector(
     source_name="Robotics Tomorrow",
     feed="https://www.roboticstomorrow.com/rss/news/",
     home="https://www.roboticstomorrow.com/",
-    limit=60,
-    max_out=25,
+    limit=80,
+    max_out=40,
 )
 
 NewAtlasRoboticsCollector = RssKeywordCollector(
@@ -16,8 +16,8 @@ NewAtlasRoboticsCollector = RssKeywordCollector(
     source_name="New Atlas Robotics",
     feed="https://newatlas.com/robotics/index.rss",
     home="https://newatlas.com/robotics/",
-    limit=60,
-    max_out=25,
+    limit=80,
+    max_out=40,
 )
 
 TheVergeAICollector = RssKeywordCollector(

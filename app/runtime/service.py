@@ -55,13 +55,23 @@ class RuntimeService:
         )
         if missing_slots:
             self.sessions.save(session)
+            ask = [name for name in missing_slots if name != "context"]
+            if ask:
+                reply = f"请补充: {', '.join(ask)}"
+            elif "context" in missing_slots:
+                reply = (
+                    "该功能需要在 51PM Web 页面中使用。"
+                    "在飞书里你可以直接问：「web端开发 部门产能」或「张三这周工时」。"
+                )
+            else:
+                reply = f"请补充: {', '.join(missing_slots)}"
             return RuntimeResult(
                 session_id=session.session_id,
                 status="need_slot",
                 intent=intent,
                 slots=dict(session.slots),
                 missing_slots=missing_slots,
-                reply=f"请补充: {', '.join(missing_slots)}",
+                reply=reply,
             )
 
         response = self.executor.run(registered.skill, session.slots)
@@ -116,6 +126,11 @@ class RuntimeService:
             ask = [name for name in missing_slots if name != "context"]
             if ask:
                 reply = "还需要补充：" + "、".join(labels or ask)
+            elif "context" in missing_slots:
+                reply = (
+                    "该功能需要在 51PM Web 页面中使用（需前端传入数据上下文）。"
+                    "在飞书里你可以直接问数据查询，例如：「web端开发 部门产能」「张三这周工时」。"
+                )
             return RuntimeResult(
                 session_id=session.session_id,
                 status="need_slot",

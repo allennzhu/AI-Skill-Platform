@@ -22,7 +22,7 @@ def _published_from_url(url: str) -> datetime | None:
     if not m:
         return None
     try:
-        return datetime(int(m.group(1)), int(m.group(2)), 1)
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
     except ValueError:
         return None
 

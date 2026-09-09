@@ -96,8 +96,8 @@ sources:
 digest:
   max_items: 8
   lookback_hours: 168
-  # 行业资讯：站点历史文章也进候选池（90 天；设为 0 则完全不按发布时间过滤）
-  news_lookback_hours: 2160
+  # 行业资讯：0=历史文章也进池，优先最新，不够再补未推过的旧稿
+  news_lookback_hours: 0
   tech_lookback_hours: 168
   skip_if_empty: true
   card_style: blue_header

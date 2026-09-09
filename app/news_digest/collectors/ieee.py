@@ -22,6 +22,7 @@ class IeeeRoboticsCollector:
             source_id=self.source_id,
             source_name=self.source_name,
             source_home_url=HOME,
-            limit=30,
+            limit=40,
         )
-        return [a for a in items if title_matches(a.title)][:15]
+        matched = [a for a in items if title_matches(a.title)]
+        return (matched or items)[:20]

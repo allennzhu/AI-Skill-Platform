@@ -43,8 +43,15 @@ def _chat_completion(
                     response=resp,
                 )
             resp.raise_for_status()
-            text = str(resp.json()["choices"][0]["message"]["content"]).strip()
-            if not text:
+            data = resp.json()
+            if data.get("error"):
+                raise RuntimeError(f"llm error: {data['error']}")
+            choices = data.get("choices") or []
+            if not choices:
+                raise RuntimeError(f"no choices in response: {str(data)[:200]}")
+            raw = choices[0].get("message", {}).get("content")
+            text = ("" if raw is None else str(raw)).strip()
+            if not text or text.lower() == "none":
                 raise RuntimeError("empty model content")
             return text
         except Exception as exc:  # noqa: BLE001
@@ -154,6 +161,26 @@ def _looks_truncated(snippet: str) -> bool:
     return False
 
 
+def _cjk_ratio(text: str) -> float:
+    stripped = text.strip()
+    if not stripped:
+        return 0.0
+    cjk = sum(1 for ch in stripped if "\u4e00" <= ch <= "\u9fff")
+    return cjk / len(stripped)
+
+
+def _needs_chinese_snippet(article: Article) -> bool:
+    """缺失、截断或主要为英文的摘要都需要 AI 转成中文。"""
+    current = (article.snippet or "").strip()
+    if not current:
+        return True
+    if _looks_truncated(current):
+        return True
+    if _cjk_ratio(current) < 0.12:
+        return True
+    return False
+
+
 def generate_snippets(
     items: list[Article],
     *,
@@ -176,7 +203,7 @@ def generate_snippets(
         )
         if mode == "complete":
             prompt = (
-                "下列资讯已有摘要，但可能被截断或不完整。"
+                "下列资讯已有摘要，但可能被截断或不完整，或含英文需转中文。"
                 "请在保留原意的基础上把每条摘要补充完整，写成通顺的中文（可到 80～150 字），"
                 "不要无故缩短，句末不要使用省略号，不要编造未出现的公司名或精确数字。"
                 "只返回 JSON 字符串数组，长度与条目数一致，不要其它说明。\n\n"
@@ -185,8 +212,8 @@ def generate_snippets(
         else:
             prompt = (
                 "为下列每条资讯写一句完整中文摘要（约 40～100 字），便于在群消息里快速预览。"
-                "只根据标题合理概括，不要编造具体融资额/日期等精确数字，句末不要省略号。"
-                "只返回 JSON 字符串数组，长度与条目数一致，不要其它说明。\n\n"
+                "若标题为英文请翻译后概括。只根据标题合理概括，不要编造具体融资额/日期等精确数字，"
+                "句末不要省略号。只返回 JSON 字符串数组，长度与条目数一致，不要其它说明。\n\n"
                 + numbered
             )
         content = _chat_completion(
@@ -205,6 +232,17 @@ def generate_snippets(
             client.close()
 
 
+def _normalize_ai_read(text: str) -> str:
+    text = text.strip()
+    if not text or text.lower() == "none":
+        raise ValueError("empty ai read text")
+    if not text.startswith("AI阅读"):
+        text = f"AI阅读：{text}"
+    text = re.sub(r"(…|\.{2,}|……)\s*$", "", text).rstrip("，,;；") + "。"
+    text = re.sub(r"。{2,}$", "。", text)
+    return text
+
+
 def summarize_article_body(
     *,
     title: str,
@@ -220,7 +258,8 @@ def summarize_article_body(
     client = http or httpx.Client(timeout=timeout)
     try:
         prompt = (
-            "你是资讯编辑。请阅读下列文章正文，写一段中文「智能阅读总结」（80～160 字），"
+            "你是资讯编辑。请阅读下列文章正文，用中文写一段「智能阅读总结」（80～160 字）。"
+            "若正文为英文或其它语言，请先理解再翻译为中文总结。"
             "概括核心事实、进展意义与行业影响。只依据正文，不要编造正文未出现的公司名、数字或结论。"
             "总结必须完整收尾，句末不要使用省略号。\n\n"
             f"标题：{title}\n来源：{source_name}\n\n正文：\n{body}"
@@ -232,12 +271,39 @@ def summarize_article_body(
             prompt=prompt,
             http=client,
         )
-        if not text.startswith("AI阅读"):
-            text = f"AI阅读：{text}"
-        # 去掉模型偶发加在句末的省略号
-        text = re.sub(r"(…|\.{2,}|……)\s*$", "", text).rstrip("，,;；") + "。"
-        text = re.sub(r"。{2,}$", "。", text)
-        return text
+        return _normalize_ai_read(text)
+    finally:
+        if owns:
+            client.close()
+
+
+def translate_snippet_to_chinese(
+    article: Article,
+    *,
+    base_url: str,
+    api_key: str,
+    model: str,
+    http: httpx.Client | None = None,
+    timeout: float = 60.0,
+) -> str:
+    owns = http is None
+    client = http or httpx.Client(timeout=timeout)
+    try:
+        prompt = (
+            "你是资讯编辑。下列条目为英文或其它非中文资讯，请根据标题与摘要片段，"
+            "写一段中文「AI阅读」总结（80～160 字），准确翻译并概括核心信息。"
+            "不要编造未出现的数字或公司名，句末不要使用省略号。\n\n"
+            f"标题：{article.title}\n来源：{article.source_name}\n"
+            f"摘要片段：{(article.snippet or '').strip() or '（无）'}"
+        )
+        text = _chat_completion(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            prompt=prompt,
+            http=client,
+        )
+        return _normalize_ai_read(text)
     finally:
         if owns:
             client.close()
@@ -287,7 +353,7 @@ def enrich_snippets(
     model: str,
     http: httpx.Client | None = None,
 ) -> list[Article]:
-    """完整摘要保留；截断/缺失一律优先「抓正文 + AI 阅读」；失败再降级。"""
+    """英文/缺失/截断摘要一律 AI 阅读或翻译为中文；中文完整摘要保留。"""
     if not items:
         return items
 
@@ -299,12 +365,13 @@ def enrich_snippets(
     try:
         for i, article in enumerate(result):
             current = (article.snippet or "").strip()
-            needs_ai = (not current) or _looks_truncated(current)
-            if not needs_ai:
-                logger.info("snippet[%s] kept existing full summary", i + 1)
+            if current and not _needs_chinese_snippet(article):
+                logger.info("snippet[%s] kept existing Chinese summary", i + 1)
                 continue
 
-            reason = "missing" if not current else "truncated"
+            reason = "english" if current and _cjk_ratio(current) < 0.12 else (
+                "missing" if not current else "truncated"
+            )
             if not can_llm:
                 logger.warning("snippet[%s] skip AI (%s): no LLM credentials", i + 1, reason)
                 continue
@@ -322,7 +389,22 @@ def enrich_snippets(
                 continue
 
             logger.warning("snippet[%s] AI read failed (%s): %s", i + 1, reason, how)
-            # 降级：按标题写摘要
+            if current and reason == "english":
+                try:
+                    text3 = translate_snippet_to_chinese(
+                        article,
+                        base_url=base_url,
+                        api_key=api_key,
+                        model=model,
+                        http=client,
+                    )
+                    if text3:
+                        result[i] = article.model_copy(update={"snippet": text3})
+                        logger.info("snippet[%s] translated via snippet_llm", i + 1)
+                        continue
+                except Exception:
+                    logger.exception("snippet[%s] snippet translate failed", i + 1)
+
             try:
                 snippets = generate_snippets(
                     [article],
@@ -334,11 +416,7 @@ def enrich_snippets(
                 )
                 text2 = (snippets[0] if snippets else "").strip()
                 if text2:
-                    if not text2.startswith("AI阅读"):
-                        text2 = f"AI阅读：{text2}"
-                    text2 = re.sub(r"(…|\.{2,}|……)\s*$", "", text2).rstrip("，,;；") + "。"
-                    text2 = re.sub(r"。{2,}$", "。", text2)
-                    result[i] = article.model_copy(update={"snippet": text2})
+                    result[i] = article.model_copy(update={"snippet": _normalize_ai_read(text2)})
                     logger.info("snippet[%s] filled via title_llm", i + 1)
                     continue
             except Exception:
@@ -351,7 +429,6 @@ def enrich_snippets(
                 text = _fallback_snippet(article)
                 logger.warning("snippet[%s] using fallback placeholder", idx)
             elif _looks_truncated(text):
-                # 仍截断则去掉省略号并补句号，避免卡片以 ... 收尾
                 text = re.sub(r"(…|\.{2,}|……)\s*$", "", text).rstrip("，,;；")
                 if text and not text.endswith(("。", "！", "？", ".", "!", "?")):
                     text += "。"

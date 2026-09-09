@@ -12,6 +12,8 @@ class SessionData:
     intent: Optional[str] = None
     slots: dict[str, Any] = field(default_factory=dict)
     messages: list[dict[str, str]] = field(default_factory=list)
+    pending_disambiguation: dict[str, Any] | None = None
+    pending_tool_call: dict[str, Any] | None = None
     updated_at: float = field(default_factory=time.time)
 
 

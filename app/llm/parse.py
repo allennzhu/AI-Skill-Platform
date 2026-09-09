@@ -87,3 +87,37 @@ def parse_intent_json(text: str) -> dict[str, Any]:
         )
 
     return {"intent": parsed["intent"], "slots": slots}
+
+
+def parse_tool_plan_json(text: str) -> dict[str, Any]:
+    """解析 LLM 返回的工具调用计划 JSON（tool_id/params 或 reply）。"""
+    payload = _strip_think_blocks(text)
+    match = _JSON_FENCE.match(payload)
+    payload = match.group(1).strip() if match else payload
+
+    try:
+        parsed = json.loads(payload)
+    except (json.JSONDecodeError, TypeError) as first_exc:
+        candidate = _first_balanced_json_object(payload)
+        try:
+            if candidate is None:
+                raise first_exc
+            parsed = json.loads(candidate)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise AppError(
+                code="llm_error",
+                message="LLM returned invalid JSON for tool plan",
+                status_code=502,
+            ) from exc
+
+    if not isinstance(parsed, dict):
+        raise AppError(code="llm_error", message="LLM tool plan is not an object", status_code=502)
+    if parsed.get("reply") and isinstance(parsed["reply"], str):
+        return {"reply": parsed["reply"]}
+    tool_id = parsed.get("tool_id")
+    params = parsed.get("params") or {}
+    if isinstance(tool_id, str) and tool_id.strip():
+        if not isinstance(params, dict):
+            raise AppError(code="llm_error", message="LLM tool plan params invalid", status_code=502)
+        return {"tool_id": tool_id.strip(), "params": params}
+    raise AppError(code="llm_error", message="LLM tool plan missing tool_id or reply", status_code=502)

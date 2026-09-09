@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     chat_system_prompt_file: str = "config/chat_system_prompt.md"
     chat_history_limit: int = 10
     chat_temperature: float = 0.7
+    # 数据查询工具
+    tools_enabled: bool = True
+    tools_max_rounds: int = 5
 
     def resolve_chat_system_prompt(self) -> str:
         if self.chat_system_prompt_file:

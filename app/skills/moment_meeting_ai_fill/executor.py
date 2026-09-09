@@ -132,7 +132,12 @@ _NOISE_LINE_RE = re.compile(
 )
 _IMG_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _AT_NAME_RE = re.compile(r"@([^\s@,，、;；/|]+)")
-_TODO_HEAD_RE = re.compile(r"(?m)^\s*(待办事项|待办|后续动作)\s*[:：]?\s*$")
+# 兼容飞书纪要常见写法：单独一行、带 markdown 标题、同行冒号后接内容
+_TODO_HEAD_RE = re.compile(
+    r"(?im)^\s*(?:#{1,6}\s*|[*_～\-=]*\s*)?"
+    r"(待办事项|待办|后续动作|后续安排|行动项|Action\s*Items?)"
+    r"\s*[*_～\-=]*\s*[:：]?\s*(.*)$"
+)
 _LINK_HEAD_RE = re.compile(r"(?m)^\s*(相关链接|文字记录)\s*[:：]?\s*$")
 _ATTENDEE_HEAD_RE = re.compile(r"(?m)^\s*参会人[员]?\s*[:：]?\s*(.*)$")
 
@@ -147,7 +152,7 @@ def _as_text(value: Any, max_len: int) -> str:
     return str(value).strip()[:max_len]
 
 
-def _strip_meeting_noise(text: str) -> str:
+def _strip_meeting_noise(text: str, *, drop_todos: bool = True) -> str:
     text = _IMG_RE.sub("", text or "")
     kept: list[str] = []
     for line in text.splitlines():
@@ -157,7 +162,8 @@ def _strip_meeting_noise(text: str) -> str:
             continue
         kept.append(line)
     body = "\n".join(kept).strip()
-    body, _ = _split_todo_section(body)
+    if drop_todos:
+        body, _ = _split_todo_section(body)
     if len(body) > _MAX_CONTENT:
         return body[:_MAX_CONTENT]
     return body
@@ -167,7 +173,10 @@ def _split_todo_section(text: str) -> tuple[str, str]:
     match = _TODO_HEAD_RE.search(text or "")
     if not match:
         return (text or "").strip(), ""
-    return text[: match.start()].rstrip(), text[match.end() :].strip()
+    inline = (match.group(2) or "").strip()
+    rest = text[match.end() :].strip()
+    section = "\n".join(part for part in (inline, rest) if part).strip()
+    return text[: match.start()].rstrip(), section
 
 
 def _extract_attendees_from_text(text: str) -> list[str]:
@@ -188,7 +197,7 @@ def _extract_attendees_from_text(text: str) -> list[str]:
         start = head.end()
         rest = (text or "")[start:]
         for line in rest.splitlines():
-            if re.match(r"^\s*(会议|待办|相关|文字记录|议题|结论)", line):
+            if re.match(r"^\s*(会议|待办|相关|文字记录|议题|结论|Action)", line, re.I):
                 break
             chunk += " " + line
     source = chunk or (text or "")
@@ -208,14 +217,27 @@ def _extract_todos_from_text(text: str) -> list[dict[str, Any]]:
     for raw in re.split(r"\n+", section):
         line = raw.strip()
         line = re.sub(r"^[\d]+[\.、\)]\s*", "", line)
-        line = re.sub(r"^[-•●]\s*", "", line)
+        line = re.sub(r"^[-•●▪]\s*", "", line)
+        line = re.sub(r"^\[\s*[xX ]?\s*\]\s*", "", line)
         if not line:
+            continue
+        head_match = _TODO_HEAD_RE.match(line)
+        if head_match and not (head_match.group(2) or "").strip():
             continue
         assignees = [_clean_name(n) for n in _AT_NAME_RE.findall(line)]
         assignees = [n for n in assignees if n and len(n) <= 20]
         text_line = _AT_NAME_RE.sub("", line)
         text_line = re.sub(r"（来自[^）]*）|\(来自[^)]*\)", "", text_line)
-        text_line = re.sub(r"\s+", " ", text_line).strip()
+        text_line = re.sub(r"\s+", " ", text_line).strip(" ：:.-")
+        if not text_line or text_line in {"待办", "待办事项", "后续动作", "后续安排", "行动项"}:
+            continue
+        # 同行「待办：xxx」剥掉标题前缀
+        text_line = re.sub(
+            r"^(?:待办事项|待办|后续动作|后续安排|行动项|Action\s*Items?)\s*[:：]?\s*",
+            "",
+            text_line,
+            flags=re.I,
+        ).strip()
         if not text_line:
             continue
         todos.append({"text": text_line[:_MAX_TODO_TEXT], "assignees": assignees[:_MAX_ATTENDEES]})
@@ -224,26 +246,42 @@ def _extract_todos_from_text(text: str) -> list[dict[str, Any]]:
     return todos
 
 
+def _todos_to_remark(todos: list[dict[str, Any]]) -> str:
+    lines: list[str] = []
+    for t in todos or []:
+        text = str((t or {}).get("text") or "").strip()
+        if not text:
+            continue
+        assignees = [str(a).strip() for a in ((t or {}).get("assignees") or []) if str(a).strip()]
+        if assignees:
+            lines.append("、".join(assignees) + "：" + text)
+        else:
+            lines.append(text)
+    return "\n".join(lines)[:_MAX_REMARK]
+
+
 def _fallback_meeting(raw_text: str, meet_types: dict[str, Any], parsed: dict[str, Any] | None) -> dict[str, Any]:
     data = parsed or {}
     moment = _sanitize(data, meet_types)
-    original = _strip_meeting_noise(raw_text)
-    if original:
-        moment["content"] = original
     if not moment.get("attendees"):
         moment["attendees"] = _extract_attendees_from_text(raw_text)
     if not moment.get("todos"):
         moment["todos"] = _extract_todos_from_text(raw_text)
+    # 已抽出待办才从正文去掉待办区；抽不到则保留在 content，避免待办整段丢失
+    drop_todos = bool(moment.get("todos"))
+    original = _strip_meeting_noise(raw_text, drop_todos=drop_todos)
+    if original:
+        moment["content"] = original
     explicit = _explicit_meet_type(raw_text, meet_types)
     if explicit:
         moment["type"] = explicit
     elif not moment.get("type"):
         moment["type"] = _infer_meet_type(raw_text, meet_types)
-    if not moment.get("remark") and moment.get("todos"):
-        moment["remark"] = "\n".join(
-            (("、".join(t["assignees"]) + "：" if t.get("assignees") else "") + t["text"])
-            for t in moment["todos"]
-        )[:_MAX_REMARK]
+    if moment.get("todos"):
+        # 会议动态的「待办」落在 remark，始终用 todos 回填，避免 AI 漏写 remark
+        moment["remark"] = _todos_to_remark(moment["todos"])
+    elif not moment.get("remark"):
+        moment["remark"] = ""
     return moment
 
 

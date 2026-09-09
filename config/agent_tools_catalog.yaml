@@ -1,0 +1,171 @@
+tools:
+  - id: meta.list_capabilities
+    description: 列出当前可查询的数据能力；用户问你能查什么、有什么功能时调用
+    parameters:
+      type: object
+      properties: {}
+
+  - id: project.list
+    description: 查询项目列表，可按项目名或商机号关键词筛选
+    parameters:
+      type: object
+      properties:
+        keyword: { type: string, description: 项目名或商机号关键词 }
+
+  - id: project.info
+    description: 查询单个项目详情（名称、商机号、状态、PM 等）
+    parameters:
+      type: object
+      properties:
+        project_name: { type: string, description: 项目名称或商机号 }
+      required: [project_name]
+
+  - id: work_hour.statistics
+    description: 工时数据总览，可按人员、部门、项目、时间范围统计
+    parameters:
+      type: object
+      properties:
+        start_date: { type: string, description: 开始日期 YYYY-MM-DD 或 这周/上周/今天 }
+        end_date: { type: string, description: 结束日期 YYYY-MM-DD }
+        person_name: { type: string, description: 人员昵称 }
+        dept_name: { type: string, description: 部门名称或简称 }
+        project_name: { type: string, description: 项目名称或商机号 }
+      required: [start_date, end_date]
+
+  - id: work_hour.detail_list
+    description: 工时下钻明细列表，查看具体工时记录
+    parameters:
+      type: object
+      properties:
+        start_date: { type: string, description: 开始日期 }
+        end_date: { type: string, description: 结束日期 }
+        person_name: { type: string, description: 人员昵称 }
+        dept_name: { type: string, description: 部门名称 }
+        project_name: { type: string, description: 项目名称或商机号 }
+        page: { type: integer, description: 页码，默认 1 }
+        limit: { type: integer, description: 每页条数，默认 20 }
+      required: [start_date, end_date]
+
+  - id: work_hour.daily_estimate
+    description: 按日工时/日报列表
+    parameters:
+      type: object
+      properties:
+        start_date: { type: string, description: 开始日期 }
+        end_date: { type: string, description: 结束日期 }
+        person_name: { type: string, description: 人员昵称 }
+        dept_name: { type: string, description: 部门名称 }
+        page: { type: integer, description: 页码 }
+        limit: { type: integer, description: 每页条数 }
+      required: [start_date, end_date]
+
+  - id: moment.stat
+    description: 项目动态统计看板（会议/风险/问题维度 KPI）
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: day/week/month/quarter/half/year }
+        period_key: { type: string, description: 如 2026-08、2026-W35、2026-08-07 }
+        project_name: { type: string, description: 项目名称或商机号 }
+        dept_name: { type: string, description: 部门名称 }
+        person_name: { type: string, description: 动态发起人昵称 }
+        module: { type: string, description: meet/risk/problem，空为全部 }
+      required: [period_type, period_key]
+
+  - id: moment.stat_list
+    description: 项目动态明细列表
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: day/week/month/quarter/half/year }
+        period_key: { type: string, description: 周期键 }
+        project_name: { type: string, description: 项目名称 }
+        dept_name: { type: string, description: 部门名称 }
+        module: { type: string, description: meet/risk/problem }
+        page: { type: integer, description: 页码 }
+        limit: { type: integer, description: 每页条数 }
+      required: [period_type, period_key]
+
+  - id: project_cost.stat
+    description: 项目成本动态看板（健康度、预算消耗等）
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: day/week/month/quarter/half/year }
+        period_key: { type: string, description: 如 2026-08、2026Q2 }
+        project_name: { type: string, description: 项目名称或商机号 }
+        keyword: { type: string, description: 商机号关键词 }
+        group: { type: string, description: 制作组/场景组 }
+        pm: { type: string, description: 项目经理姓名 }
+      required: [period_type, period_key]
+
+  - id: user.search
+    description: 按昵称搜索用户
+    parameters:
+      type: object
+      properties:
+        nick_name: { type: string, description: 用户昵称 }
+      required: [nick_name]
+
+  - id: dept.capacity_panel
+    description: 查询部门产能面板
+    parameters:
+      type: object
+      properties:
+        dept_name: { type: string, description: 部门名称或简称 }
+        start_date: { type: string, description: 开始日期，默认本周 }
+        end_date: { type: string, description: 结束日期，默认本周 }
+      required: [dept_name]
+
+  - id: dept.left_hour_panel
+    description: 查询各部门剩余工时看板（left_hour 汇总）
+    parameters:
+      type: object
+      properties: {}
+
+  - id: bug.list
+    description: 查询 Bug 列表
+    parameters:
+      type: object
+      properties:
+        project_name: { type: string, description: 项目名称或商机号 }
+        keyword: { type: string, description: 商机号关键词 }
+
+  - id: qa_stat.kpi
+    description: QA 统计看板关键指标
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: week/month/quarter/half/year }
+        period_key: { type: string, description: 如 2026-06 }
+        dept_name: { type: string, description: 部门名称，可选 }
+      required: [period_type, period_key]
+
+  - id: qa_stat.bug
+    description: QA 统计看板 BUG 维度（类型、部门、项目分布等）
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: week/month/quarter/half/year }
+        period_key: { type: string, description: 周期键 }
+        dept_name: { type: string, description: 部门名称，可选 }
+      required: [period_type, period_key]
+
+  - id: qa_stat.publish
+    description: QA 统计看板递交维度（延期、PM 递交等）
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: week/month/quarter/half/year }
+        period_key: { type: string, description: 周期键 }
+        dept_name: { type: string, description: 部门名称，可选 }
+      required: [period_type, period_key]
+
+  - id: qa_stat.summary
+    description: QA 统计看板周期总结全文
+    parameters:
+      type: object
+      properties:
+        period_type: { type: string, description: week/month/quarter/half/year }
+        period_key: { type: string, description: 周期键 }
+      required: [period_type, period_key]

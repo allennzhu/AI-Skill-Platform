@@ -7,7 +7,7 @@ from app.news_digest.models import Article, DigestPayload
 _SHANGHAI = ZoneInfo("Asia/Shanghai")
 
 SOURCE_HOME_URLS: dict[str, str] = {
-    "zhiding_physical_ai": "https://www.zhiding.cn/files/klist-0-357853-1.htm",
+    "zhiding_physical_ai": "https://www.zhiding.cn/physical-ai/",
     "zaker_physical_ai": "https://www.myzaker.com/?_search=%E7%89%A9%E7%90%86AI",
     "qbitai_robotics": "https://www.qbitai.com/",
     "techcrunch_ai": "https://techcrunch.com/category/artificial-intelligence/",
@@ -81,7 +81,7 @@ def build_blue_header_card(payload: DigestPayload) -> dict:
     elements.append(
         {
             "tag": "markdown",
-            "content": "_标题与「阅读原文」可跳转 · 英文原文默认附中文 AI 摘要_",
+            "content": "_标题与「阅读原文」可跳转 · 摘要均为中文 AI 阅读_",
         }
     )
 

@@ -110,17 +110,28 @@ def run_digest(
         sent_entries = load_sent()
 
         def pick_for_chat(chat_id: str | None) -> list[Article]:
-            return select_articles(
-                filter_recently_sent(
-                    deduped,
-                    sent_entries,
-                    now=generated_at,
-                    hours=settings.digest.suppress_hours,
-                    chat_id=chat_id,
-                ),
+            pool = filter_recently_sent(
+                deduped,
+                sent_entries,
+                now=generated_at,
+                hours=settings.digest.suppress_hours,
+                chat_id=chat_id,
+            )
+            selected = select_articles(
+                pool,
                 max_items=settings.digest.max_items,
                 min_score=settings.digest.min_score,
+                prefer_recency=True,
             )
+            logger.info(
+                "channel=%s chat=%s pool=%s selected=%s/%s",
+                push.channel,
+                (chat_id or "")[:12] or "-",
+                len(pool),
+                len(selected),
+                settings.digest.max_items,
+            )
+            return selected
 
         def assemble(selected: list[Article]) -> DigestPayload:
             filled = enrich_snippets(
@@ -199,13 +210,22 @@ def run_digest(
                 logger.info("news digest skipped: empty selection channel=%s target=%s", push.channel, target)
                 continue
             payload = assemble(selected)
-            feishu.send_interactive(chat_id, build_blue_header_card(payload))
+            try:
+                feishu.send_interactive(chat_id, build_blue_header_card(payload))
+            except Exception:
+                logger.exception("feishu send failed target=%s; not recording sent cache", target)
+                continue
             record_sent(
                 payload.items,
                 now=generated_at,
                 hours=settings.digest.suppress_hours,
                 chat_id=chat_id,
                 target=target,
+            )
+            logger.info(
+                "recorded %s sent article(s) target=%s",
+                len(payload.items),
+                target,
             )
             sent_any = True
             last_payload = payload
