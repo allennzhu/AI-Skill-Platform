@@ -83,7 +83,7 @@ sources:
   - id: nvidia_physical_ai
     name: NVIDIA·Physical AI（中文站优先）
     enabled: true
-    channel: tech
+    channel: both
   - id: arxiv_physical_ai
     name: arXiv·Physical AI / World Model / Sim（英文+中文摘要）
     enabled: true
