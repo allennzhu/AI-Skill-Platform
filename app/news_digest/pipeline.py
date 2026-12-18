@@ -268,10 +268,13 @@ def select_articles(
     source_priority = {
         "nvidia_newsroom": 0,
         "nvidia_physical_ai": 0,
+        "zhiding_physical_ai": 1,
         "qbitai_robotics": 1,
-        "ieee_robotics": 1,
         "robotics_tomorrow": 1,
-        "zhiding_physical_ai": 2,
+        "ue_80lv": 1,
+        "ue_cgchannel": 1,
+        "ue_forums": 2,
+        "ieee_robotics": 2,
     }
     source_order = sorted(
         by_source.keys(),

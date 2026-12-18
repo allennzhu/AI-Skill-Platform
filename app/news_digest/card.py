@@ -24,6 +24,9 @@ SOURCE_HOME_URLS: dict[str, str] = {
     "ieee_robotics": "https://spectrum.ieee.org/topic/robotics",
     "arxiv_physical_ai": "https://arxiv.org/",
     "huggingface_blog": "https://huggingface.co/blog",
+    "ue_80lv": "https://80.lv/",
+    "ue_cgchannel": "https://www.cgchannel.com/",
+    "ue_forums": "https://forums.unrealengine.com/",
 }
 
 

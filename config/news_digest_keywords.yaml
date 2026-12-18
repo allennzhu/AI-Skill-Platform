@@ -56,6 +56,18 @@ robotics:
   - { keyword: "Quadruped", weight: 10 }
   - { keyword: "自动驾驶", weight: 8 }
 
+unreal_engine:
+  - { keyword: "Unreal Engine", weight: 18 }
+  - { keyword: "Unreal Engine 5", weight: 18 }
+  - { keyword: "UE5", weight: 16 }
+  - { keyword: "UE 5", weight: 16 }
+  - { keyword: "虚幻引擎", weight: 18 }
+  - { keyword: "Epic Games", weight: 14 }
+  - { keyword: "MetaHuman", weight: 14 }
+  - { keyword: "Nanite", weight: 12 }
+  - { keyword: "Lumen", weight: 12 }
+  - { keyword: "3DGS", weight: 12 }
+
 # 标题至少命中下列任一关键词才保留（宽进）
 match_any:
   - Physical AI
@@ -93,3 +105,9 @@ match_any:
   - Foundation Model
   - PhysX
   - SimReady
+  - Unreal Engine
+  - UE5
+  - UE 5
+  - 虚幻引擎
+  - Epic Games
+  - MetaHuman

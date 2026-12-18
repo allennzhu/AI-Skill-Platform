@@ -26,6 +26,9 @@ SOURCE_RELIABILITY: dict[str, float] = {
     "ars_technica": 0.85,
     "ieee_ai": 0.95,
     "bbc_tech": 0.85,
+    "ue_80lv": 0.9,
+    "ue_cgchannel": 0.9,
+    "ue_forums": 0.85,
 }
 
 # 整站/栏目本身就是 Physical AI，不依赖标题关键词过滤
@@ -44,6 +47,7 @@ TOPIC_LABELS: dict[str, tuple[str, ...]] = {
     "数字孪生": ("Digital Twin", "数字孪生", "OpenUSD", "Omniverse"),
     "仿真训练": ("Isaac", "Simulation", "仿真", "Sim2Real", "MuJoCo", "Synthetic", "合成数据", "PhysX"),
     "机器人学习": ("Robot Learning", "GR00T", "LeRobot", "Cosmos"),
+    "虚幻引擎": ("Unreal Engine", "Unreal", "UE5", "UE 5", "虚幻引擎", "MetaHuman", "Nanite", "Lumen", "Epic Games"),
 }
 
 

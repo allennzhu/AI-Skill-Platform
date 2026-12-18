@@ -61,6 +61,7 @@ def get_collector(source_id: str) -> Collector:
         nvidia_news,
         qbitai,
         techcrunch,
+        unreal_engine,
         zaker,
         zhiding,
     )
@@ -83,6 +84,9 @@ def get_collector(source_id: str) -> Collector:
         international_news.ArsTechnicaCollector.source_id: international_news.ArsTechnicaCollector,
         international_news.IeeeSpectrumAICollector.source_id: international_news.IeeeSpectrumAICollector,
         international_news.BbcTechCollector.source_id: international_news.BbcTechCollector,
+        unreal_engine.Level80UECollector.source_id: unreal_engine.Level80UECollector(),
+        unreal_engine.CGChannelUECollector.source_id: unreal_engine.CGChannelUECollector(),
+        unreal_engine.UnrealForumsCollector.source_id: unreal_engine.UnrealForumsCollector(),
     }
     if source_id not in mapping:
         raise KeyError(f"unknown source_id: {source_id}")

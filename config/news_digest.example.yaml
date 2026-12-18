@@ -45,7 +45,7 @@ sources:
   - id: ieee_robotics
     name: IEEE Spectrum Robotics
     enabled: true
-    channel: both
+    channel: tech
   - id: ieee_ai
     name: IEEE Spectrum AI
     enabled: true
@@ -90,6 +90,18 @@ sources:
     channel: tech
   - id: huggingface_blog
     name: Hugging Face Blog（机器人/具身/仿真相关）
+    enabled: true
+    channel: tech
+  - id: ue_80lv
+    name: 80 Level·UE/3D
+    enabled: true
+    channel: tech
+  - id: ue_cgchannel
+    name: CG Channel·UE/渲染
+    enabled: true
+    channel: tech
+  - id: ue_forums
+    name: Unreal Engine 官方社区
     enabled: true
     channel: tech
 
